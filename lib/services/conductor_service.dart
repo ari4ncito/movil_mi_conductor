@@ -121,4 +121,39 @@ class ConductorService {
       data['message'] ?? 'No se pudo actualizar el conductor.',
     );
   }
+
+  // =========================
+  // CONVERTIR A CLIENTE
+  // =========================
+
+  static Future<Map<String, dynamic>> convertirACliente(
+    String conductorId,
+  ) async {
+    final token = await AuthService.obtenerToken();
+
+    final response = await http.post(
+      Uri.parse(
+        '${ApiConfig.baseUrl}/conductores/$conductorId/convertir-a-cliente',
+      ),
+      headers: {
+        'Content-Type': 'application/json',
+        if (token != null && token.isNotEmpty)
+          'Authorization': 'Bearer $token',
+      },
+    );
+
+    final data = jsonDecode(response.body);
+
+    if (response.statusCode == 200 && data['success'] == true) {
+      final resultado = data['data'];
+      if (resultado is Map<String, dynamic>) {
+        return resultado;
+      }
+      return {};
+    }
+
+    throw Exception(
+      data['message'] ?? 'No se pudo convertir la cuenta a cliente.',
+    );
+  }
 }
