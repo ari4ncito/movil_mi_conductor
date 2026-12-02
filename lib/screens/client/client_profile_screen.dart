@@ -7,10 +7,12 @@ import '../client/addresses/favorite_addresses_screen.dart';
 import '../shared/help_support_screen.dart';
 import '../shared/settings_screen.dart';
 import '../shared/terms_policies_screen.dart';
+import '../driver/driver_section.dart';
 import '../auth/login_screen.dart';
 import '../../services/auth_service.dart';
 import '../../services/usuario_service.dart';
 import '../../services/cliente_service.dart';
+import '../../services/conductor_service.dart';
 
 // ─────────────────────────────────────────────
 // Paleta de la app: azul petróleo, escalas de azul oscuro,
@@ -41,6 +43,8 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
 
   bool _loading = true;
   bool _uploadingPhoto = false;
+  bool _convirtiendoAConductor = false;
+  bool _esConductorRegistrado = false;
 
   String? _usuarioId;
   String? _clienteId;
@@ -123,6 +127,21 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
               });
             }
           } catch (_) {}
+
+          try {
+            final conductor = await ConductorService.obtenerPorUsuario(usuarioId);
+            if (mounted && conductor.isNotEmpty) {
+              setState(() {
+                _esConductorRegistrado = true;
+              });
+            }
+          } catch (_) {
+            if (mounted) {
+              setState(() {
+                _esConductorRegistrado = false;
+              });
+            }
+          }
         }
       } else {
         setState(() => _loading = false);
@@ -137,6 +156,121 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
   String get _nombreCompleto {
     final completo = '$_nombre $_apellido'.trim();
     return completo.isEmpty ? 'Cliente' : completo;
+  }
+
+  Future<void> _confirmarCambioAConductor() async {
+    if (_clienteId == null || _clienteId!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se encontró el identificador del cliente.'),
+          backgroundColor: Color(0xFFEF4444),
+        ),
+      );
+      return;
+    }
+
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.drive_eta_rounded, color: AppColors.accentOrange, size: 28),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Convertirse en Conductor',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: const Text(
+          'Al cambiar tu cuenta a modo conductor, podrás conectarte y recibir solicitudes de viajes con tus mismos datos registrados.\n\n¿Deseas continuar?',
+          style: TextStyle(
+            fontSize: 14,
+            height: 1.4,
+            color: AppColors.slateGray,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(
+                color: AppColors.slateGray,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.accentOrange,
+              foregroundColor: AppColors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: const Text(
+              'Sí, cambiar',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar != true) return;
+
+    setState(() {
+      _convirtiendoAConductor = true;
+    });
+
+    try {
+      final res = await ClienteService.convertirAConductor(_clienteId!);
+
+      // Guardar nueva sesión con rol CONDUCTOR y nuevo token
+      await AuthService.guardarSesion(res);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('¡Cuenta cambiada a conductor con éxito!'),
+          backgroundColor: Color(0xFF10B981),
+        ),
+      );
+
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (context) => const DriverSection(),
+        ),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().replaceAll('Exception: ', ''),
+          ),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _convirtiendoAConductor = false;
+        });
+      }
+    }
   }
 
   String get _initials {
@@ -603,6 +737,27 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                           );
                         },
                       ),
+                      if (_esConductorRegistrado) ...[
+                        const Divider(height: 1, indent: 20, endIndent: 20, color: Color(0xFFF1F5F9)),
+                        _buildProfileOption(
+                          icon: Icons.drive_eta_rounded,
+                          label: _convirtiendoAConductor ? 'Cambiando a Conductor...' : 'Cambiar a modo Conductor',
+                          textColor: AppColors.accentOrange,
+                          iconColor: AppColors.accentOrange,
+                          iconBgColor: AppColors.accentOrange.withOpacity(0.12),
+                          trailing: _convirtiendoAConductor
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.accentOrange,
+                                  ),
+                                )
+                              : null,
+                          onTap: _convirtiendoAConductor ? () {} : _confirmarCambioAConductor,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -731,6 +886,10 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
+    Color? textColor,
+    Color? iconColor,
+    Color? iconBgColor,
+    Widget? trailing,
   }) {
     return InkWell(
       onTap: onTap,
@@ -743,12 +902,12 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: AppColors.accentOrange.withOpacity(0.12),
+                color: iconBgColor ?? AppColors.accentOrange.withOpacity(0.12),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 icon,
-                color: AppColors.accentOrange,
+                color: iconColor ?? AppColors.accentOrange,
                 size: 22,
               ),
             ),
@@ -756,18 +915,19 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+                  color: textColor ?? AppColors.textPrimary,
                 ),
               ),
             ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.petrolBase,
-              size: 22,
-            ),
+            trailing ??
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: textColor != null ? textColor.withOpacity(0.6) : AppColors.petrolBase,
+                  size: 22,
+                ),
           ],
         ),
       ),
