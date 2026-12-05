@@ -5,24 +5,23 @@ import 'package:image_picker/image_picker.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/vehiculo_service.dart';
 import '../../../services/cloudinary_service.dart';
+import '../../../theme/mc_theme.dart';
 import '../../../utils/vehicle_validators.dart';
+import '../../../widgets/mc_ui.dart';
 
-// ─────────────────────────────────────────────
-// Paleta de la app
-// ─────────────────────────────────────────────
 class AppColors {
-  static const Color background = Color(0xFFF2F5F6);
-  static const Color petrolDark = Color(0xFF0B3B4A);
-  static const Color petrolBase = Color(0xFF12566B);
-  static const Color petrolLight = Color(0xFF1D7A94);
-  static const Color slateGray = Color(0xFF5C6B73);
-  static const Color borderGray = Color(0xFFE1E7E9);
-  static const Color textPrimary = Color(0xFF16262D);
-  static const Color accentOrange = Color(0xFFE8821E);
-  static const Color accentOrangeBg = Color(0xFFFCEADA);
+  static const Color background = McColors.background;
+  static const Color petrolDark = McColors.bgDeep;
+  static const Color petrolBase = McColors.petrolBase;
+  static const Color petrolLight = McColors.petrolLight;
+  static const Color slateGray = McColors.textSecondary;
+  static const Color borderGray = McColors.border;
+  static const Color textPrimary = McColors.textPrimary;
+  static const Color accentOrange = McColors.accent;
+  static const Color accentOrangeBg = McColors.accentSoft;
   static const Color white = Colors.white;
-  static const Color danger = Color(0xFFDC2626);
-  static const Color success = Color(0xFF16A34A);
+  static const Color danger = McColors.danger;
+  static const Color success = McColors.success;
 }
 
 class AddVehicleScreen extends StatefulWidget {
@@ -45,8 +44,31 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
   final _platesController = TextEditingController();
   final _colorController = TextEditingController();
   final _yearController = TextEditingController();
+  final _vehicleTypeController = TextEditingController();
 
-  String? _vehicleType;
+  final _tipoFocus = FocusNode();
+  final _platesFocus = FocusNode();
+  final _brandFocus = FocusNode();
+  final _modelFocus = FocusNode();
+  final _yearFocus = FocusNode();
+  final _colorFocus = FocusNode();
+
+  final Set<String> _touched = {};
+  bool _submittedOnce = false;
+
+  static const List<String> _suggestedVehicleTypes = [
+    'Automóvil',
+    'Sedán',
+    'SUV',
+    'Camioneta',
+    'Hatchback',
+    'Pickup',
+    'Van',
+    'Motocicleta',
+    'Campero',
+    'Coupé',
+    'Furgón',
+  ];
 
   // ─────────────────────────────────────────────
   // CONTROLADORES: VIGENCIA DE DOCUMENTACIÓN
@@ -78,10 +100,37 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
   final List<XFile?> _photoFiles = [null, null, null];
   final List<String?> _photoUrls = [null, null, null];
 
+  void _bindTouchOnBlur(FocusNode node, String key) {
+    node.addListener(() {
+      if (!node.hasFocus && mounted) {
+        if (!_touched.contains(key)) {
+          setState(() => _touched.add(key));
+        }
+      }
+    });
+  }
+
+  AutovalidateMode _fieldValidateMode(String key) {
+    return (_submittedOnce || _touched.contains(key))
+        ? AutovalidateMode.always
+        : AutovalidateMode.onUserInteraction;
+  }
+
+  bool _hasFieldError(String key, String? errorText) {
+    if (errorText == null || errorText.isEmpty) return false;
+    return _submittedOnce || _touched.contains(key);
+  }
+
   @override
   void initState() {
     super.initState();
     _platesController.addListener(_onPlateChanged);
+    _bindTouchOnBlur(_tipoFocus, 'tipo');
+    _bindTouchOnBlur(_platesFocus, 'placa');
+    _bindTouchOnBlur(_brandFocus, 'marca');
+    _bindTouchOnBlur(_modelFocus, 'modelo');
+    _bindTouchOnBlur(_yearFocus, 'anio');
+    _bindTouchOnBlur(_colorFocus, 'color');
 
     if (widget.vehicleToEdit != null) {
       _loadEditData();
@@ -96,21 +145,14 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
     _colorController.text = v['color'] ?? '';
     _yearController.text = v['anio']?.toString() ?? '';
 
-    const validTypes = [
-      'Automóvil', 'Sedán', 'SUV', 'Camioneta',
-      'Hatchback', 'Pickup', 'Van', 'Otro'
-    ];
-    final rawType = v['tipoVehiculo']?.toString();
-    if (rawType != null) {
-      try {
-        _vehicleType = validTypes.firstWhere(
-          (t) => t.toLowerCase() == rawType.toLowerCase(),
-        );
-      } catch (_) {
-        _vehicleType = 'Automóvil';
-      }
+    final rawType = v['tipoVehiculo']?.toString().trim();
+    if (rawType != null && rawType.isNotEmpty) {
+      final matched = _suggestedVehicleTypes.where(
+        (t) => t.toLowerCase() == rawType.toLowerCase(),
+      );
+      _vehicleTypeController.text = matched.isNotEmpty ? matched.first : rawType;
     } else {
-      _vehicleType = 'Automóvil';
+      _vehicleTypeController.text = 'Automóvil';
     }
 
     // Cargar fecha SOAT
@@ -162,6 +204,13 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
     _platesController.dispose();
     _colorController.dispose();
     _yearController.dispose();
+    _vehicleTypeController.dispose();
+    _tipoFocus.dispose();
+    _platesFocus.dispose();
+    _brandFocus.dispose();
+    _modelFocus.dispose();
+    _yearFocus.dispose();
+    _colorFocus.dispose();
     _soatDateController.dispose();
     _tecnoDateController.dispose();
     _plateDebounce?.cancel();
@@ -471,7 +520,43 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
   // GUARDAR / ACTUALIZAR VEHÍCULO
   // ─────────────────────────────────────────────
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _submittedOnce = true;
+      _touched.addAll([
+        'tipo',
+        'placa',
+        'marca',
+        'modelo',
+        'anio',
+        'color',
+        'soat',
+        'tecno',
+        'tarjeta',
+        'fotos',
+      ]);
+    });
+
+    final formOk = _formKey.currentState!.validate();
+    final cantidadFotosCheck = List.generate(
+      3,
+      (i) => _photoFiles[i] != null || (_photoUrls[i] != null && _photoUrls[i]!.isNotEmpty),
+    ).where((tiene) => tiene).length;
+    final tarjetaErr = VehicleValidators.validateTarjetaPropiedad(
+      tieneArchivo: _tarjetaPropiedadFile != null,
+      url: _tarjetaPropiedadUrl,
+    );
+    final fotosErr = VehicleValidators.validateCantidadFotos(cantidadFotosCheck);
+
+    if (!formOk || tarjetaErr != null || fotosErr != null) {
+      final msg = tarjetaErr ?? fotosErr ?? 'Por favor completa y corrige los campos marcados en rojo.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.danger,
+          content: Text(msg),
+        ),
+      );
+      return;
+    }
 
     // Verificar que la placa esté disponible
     if (_plateError != null && _plateError!.isNotEmpty) {
@@ -595,7 +680,9 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
         'placa': placaNormalizada,
         'color': _colorController.text.trim(),
         'anio': int.parse(_yearController.text.trim()),
-        'tipoVehiculo': _vehicleType ?? 'Automóvil',
+        'tipoVehiculo': _vehicleTypeController.text.trim().isNotEmpty
+            ? _vehicleTypeController.text.trim()
+            : 'Automóvil',
         if (_fechaVencimientoSoat != null)
           'fechaVencimientoSoat': _fechaVencimientoSoat!.toIso8601String(),
         if (_fechaVencimientoTecnomecanica != null) ...{
@@ -677,48 +764,18 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
     }
   }
 
-  // ─────────────────────────────────────────────
-  // COMPONENTES DE UI
-  // ─────────────────────────────────────────────
   Widget _buildSectionHeader(String title, String subtitle) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 3.5,
-              height: 18,
-              decoration: BoxDecoration(
-                color: AppColors.accentOrange,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.petrolDark,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Padding(
-          padding: const EdgeInsets.only(left: 12),
-          child: Text(
-            subtitle,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.slateGray,
-            ),
-          ),
-        ),
-      ],
+    final lower = title.toLowerCase();
+    IconData icon = Icons.directions_car_filled_rounded;
+    if (lower.contains('document') || lower.contains('vigencia')) {
+      icon = Icons.verified_user_rounded;
+    } else if (lower.contains('foto') || lower.contains('evidencia') || lower.contains('tarjeta')) {
+      icon = Icons.photo_camera_rounded;
+    }
+    return McFormSectionHeader(
+      title: title,
+      subtitle: subtitle,
+      icon: icon,
     );
   }
 
@@ -728,15 +785,9 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderGray, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.petrolDark.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: McColors.border, width: 1),
+        boxShadow: McColors.softCardShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -751,52 +802,66 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
     required IconData prefixIcon,
     bool isRequired = true,
     Widget? suffixIcon,
+    bool isError = false,
   }) {
     final label = isRequired
         ? RichText(
             text: TextSpan(
               text: labelText,
-              style: const TextStyle(fontSize: 14, color: AppColors.slateGray),
+              style: TextStyle(
+                fontFamily: 'Arial',
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: isError ? McColors.danger : McColors.textSecondary,
+              ),
               children: const [
                 TextSpan(
                   text: ' *',
-                  style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: McColors.danger,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ],
             ),
           )
         : null;
 
-    return InputDecoration(
+    return mcFormInputDecoration(
       labelText: isRequired ? null : labelText,
       label: label,
       hintText: hintText,
-      prefixIcon: Icon(prefixIcon, color: AppColors.slateGray, size: 20),
+      prefixIcon: prefixIcon,
+      iconColor: isError ? McColors.danger : McColors.petrolBase,
       suffixIcon: suffixIcon,
-      filled: true,
-      fillColor: const Color(0xFFF8FAFC),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.borderGray),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.borderGray),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.petrolBase, width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.danger),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
-      ),
+      borderColor: isError ? McColors.danger : null,
+    ).copyWith(
+      fillColor: isError ? const Color(0xFFFFF5F6) : const Color(0xFFF7FAFB),
     );
+  }
+
+  Future<void> _openPreviewZoom({
+    required String title,
+    XFile? file,
+    String? url,
+  }) async {
+    if (file != null) {
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      await showMcImageZoomDialog(
+        context,
+        title: title,
+        imageProvider: MemoryImage(Uint8List.fromList(bytes)),
+      );
+      return;
+    }
+    if (url != null && url.isNotEmpty) {
+      await showMcImageZoomDialog(
+        context,
+        title: title,
+        imageUrl: url,
+      );
+    }
   }
 
   // ─────────────────────────────────────────────
@@ -809,19 +874,25 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
     required VoidCallback onTap,
     VoidCallback? onRemove,
     bool isRequired = false,
+    bool hasError = false,
   }) {
     final hasImage = file != null || (url != null && url.isNotEmpty);
 
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
         height: 140,
         decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
+          color: hasError
+              ? const Color(0xFFFFF5F6)
+              : const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: hasImage ? AppColors.success.withOpacity(0.5) : AppColors.borderGray,
-            width: hasImage ? 2 : 1,
+            color: hasError
+                ? McColors.danger
+                : (hasImage ? AppColors.success.withValues(alpha: 0.6) : AppColors.borderGray),
+            width: (hasError || hasImage) ? 2 : 1,
           ),
         ),
         child: hasImage
@@ -829,14 +900,14 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                 fit: StackFit.expand,
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(14),
                     child: file != null
                         ? FutureBuilder<List<int>>(
                             future: file.readAsBytes(),
                             builder: (ctx, snap) {
                               if (snap.hasData) {
                                 return Image.memory(
-                                  snap.data! as dynamic,
+                                  Uint8List.fromList(snap.data!),
                                   fit: BoxFit.cover,
                                 );
                               }
@@ -850,6 +921,42 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                               child: Icon(Icons.broken_image, color: AppColors.slateGray, size: 36),
                             ),
                           ),
+                  ),
+                  Positioned(
+                    top: 6,
+                    left: 6,
+                    child: GestureDetector(
+                      onTap: () => _openPreviewZoom(
+                        title: label,
+                        file: file,
+                        url: url,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: McColors.bgDeep.withValues(alpha: 0.84),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: McColors.accent.withValues(alpha: 0.6),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.zoom_in_rounded, color: McColors.accent, size: 14),
+                            SizedBox(width: 3),
+                            Text(
+                              'Zoom',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                   if (onRemove != null)
                     Positioned(
@@ -865,7 +972,7 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.2),
+                                color: Colors.black.withValues(alpha: 0.2),
                                 blurRadius: 4,
                               ),
                             ],
@@ -915,37 +1022,53 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
             : Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    Icons.add_a_photo_rounded,
-                    size: 30,
-                    color: AppColors.slateGray.withOpacity(0.5),
-                  ),
-                  const SizedBox(height: 8),
-                  RichText(
-                    textAlign: TextAlign.center,
-                    text: TextSpan(
-                      text: label,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.slateGray.withOpacity(0.7),
-                      ),
-                      children: isRequired
-                          ? const [
-                              TextSpan(
-                                text: ' *',
-                                style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.bold),
-                              ),
-                            ]
-                          : null,
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: McColors.petrolPale,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.add_a_photo_rounded,
+                      size: 22,
+                      color: McColors.petrolBase,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Toca para subir',
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: RichText(
+                      textAlign: TextAlign.center,
+                      text: TextSpan(
+                        text: label,
+                        style: const TextStyle(
+                          fontFamily: 'Arial',
+                          fontSize: 12.2,
+                          fontWeight: FontWeight.w700,
+                          color: McColors.textPrimary,
+                        ),
+                        children: isRequired
+                            ? const [
+                                TextSpan(
+                                  text: ' *',
+                                  style: TextStyle(
+                                    color: McColors.danger,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ]
+                            : null,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  const Text(
+                    'Toca para cargar',
                     style: TextStyle(
-                      fontSize: 10,
-                      color: AppColors.slateGray.withOpacity(0.5),
+                      fontSize: 10.5,
+                      color: McColors.textSecondary,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
@@ -1022,32 +1145,114 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.white,
-        elevation: 0,
-        title: Text(
-          isEditing ? 'Editar Vehículo' : 'Registrar Vehículo',
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+      appBar: buildMcFormAppBar(
+        context,
+        title: isEditing ? 'Editar Vehículo' : 'Registrar Vehículo',
+        subtitle: 'Ficha técnica, vigencias y fotos del auto',
       ),
       body: SafeArea(
         child: Stack(
           children: [
             SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               child: Form(
                 key: _formKey,
+                autovalidateMode: _submittedOnce
+                    ? AutovalidateMode.always
+                    : AutovalidateMode.onUserInteraction,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Hero dinámico con vista previa de placa
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 18),
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        gradient: McColors.heroGradient,
+                        borderRadius: BorderRadius.circular(22),
+                        boxShadow: McColors.heroShadow(),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const McEyebrow(text: 'Registro vehicular'),
+                                const SizedBox(height: 5),
+                                Text(
+                                  isEditing
+                                      ? 'Actualiza tu vehículo'
+                                      : 'Agrega tu vehículo',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Los campos con * son obligatorios.',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.72),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: _platesController,
+                            builder: (_, value, __) {
+                              final placaText = value.text.trim().isEmpty
+                                  ? 'ABC-123'
+                                  : value.text.trim().toUpperCase();
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: McColors.accent,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: McColors.bgDeep,
+                                    width: 2,
+                                  ),
+                                  boxShadow: McColors.accentShadow(),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      placaText,
+                                      style: const TextStyle(
+                                        color: McColors.bgDeep,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 1.4,
+                                      ),
+                                    ),
+                                    const Text(
+                                      'COLOMBIA',
+                                      style: TextStyle(
+                                        color: McColors.bgDeep,
+                                        fontSize: 7.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.2,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
 
                     // ═══════════════════════════════════════════
                     // ALERTA DE PLACA DUPLICADA
@@ -1129,32 +1334,144 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                     const SizedBox(height: 12),
                     _buildCardContainer(
                       children: [
-                        // 1. TIPO DE VEHÍCULO (PRIMERO)
-                        DropdownButtonFormField<String>(
-                          initialValue: _vehicleType,
+                        // 1. TIPO DE VEHÍCULO (SELECCIONABLE O PERSONALIZADO)
+                        TextFormField(
+                          controller: _vehicleTypeController,
+                          focusNode: _tipoFocus,
+                          autovalidateMode: _fieldValidateMode('tipo'),
+                          textCapitalization: TextCapitalization.words,
+                          onChanged: (_) => setState(() => _touched.add('tipo')),
                           decoration: _inputDecoration(
                             labelText: 'TIPO DE VEHÍCULO',
-                            hintText: 'Selecciona el tipo',
+                            hintText: 'Selecciona o escribe el tipo (ej. Coupé)',
                             prefixIcon: Icons.commute_outlined,
+                            isError: _hasFieldError(
+                              'tipo',
+                              VehicleValidators.validateTipo(_vehicleTypeController.text),
+                            ),
+                            suffixIcon: PopupMenuButton<String>(
+                              tooltip: 'Ver tipos sugeridos',
+                              icon: const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: McColors.petrolBase,
+                                size: 24,
+                              ),
+                              color: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              onSelected: (val) {
+                                setState(() {
+                                  _vehicleTypeController.text = val;
+                                  _vehicleTypeController.selection =
+                                      TextSelection.collapsed(offset: val.length);
+                                });
+                              },
+                              itemBuilder: (_) => _suggestedVehicleTypes
+                                  .map(
+                                    (tipo) => PopupMenuItem<String>(
+                                      value: tipo,
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            _vehicleTypeController.text
+                                                        .trim()
+                                                        .toLowerCase() ==
+                                                    tipo.toLowerCase()
+                                                ? Icons.check_circle_rounded
+                                                : Icons.directions_car_outlined,
+                                            size: 18,
+                                            color: _vehicleTypeController.text
+                                                        .trim()
+                                                        .toLowerCase() ==
+                                                    tipo.toLowerCase()
+                                                ? McColors.accent
+                                                : McColors.petrolBase,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Text(
+                                            tipo,
+                                            style: const TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                              color: McColors.textPrimary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
                           ),
-                          items: const [
-                            DropdownMenuItem(value: 'Automóvil', child: Text('Automóvil')),
-                            DropdownMenuItem(value: 'Sedán', child: Text('Sedán')),
-                            DropdownMenuItem(value: 'SUV', child: Text('SUV')),
-                            DropdownMenuItem(value: 'Camioneta', child: Text('Camioneta')),
-                            DropdownMenuItem(value: 'Hatchback', child: Text('Hatchback')),
-                            DropdownMenuItem(value: 'Pickup', child: Text('Pickup')),
-                            DropdownMenuItem(value: 'Van', child: Text('Van')),
-                            DropdownMenuItem(value: 'Otro', child: Text('Otro')),
-                          ],
-                          onChanged: (val) => setState(() => _vehicleType = val),
                           validator: VehicleValidators.validateTipo,
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          height: 34,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: _suggestedVehicleTypes.length,
+                            separatorBuilder: (_, __) => const SizedBox(width: 7),
+                            itemBuilder: (_, index) {
+                              final tipo = _suggestedVehicleTypes[index];
+                              final selected = _vehicleTypeController.text
+                                      .trim()
+                                      .toLowerCase() ==
+                                  tipo.toLowerCase();
+                              return McPressable(
+                                onTap: () {
+                                  setState(() {
+                                    _vehicleTypeController.text = tipo;
+                                    _vehicleTypeController.selection =
+                                        TextSelection.collapsed(
+                                      offset: tipo.length,
+                                    );
+                                  });
+                                },
+                                pressedScale: 0.94,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? McColors.bgDeep
+                                        : McColors.petrolTint,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: selected
+                                          ? McColors.accent
+                                          : McColors.border,
+                                      width: selected ? 1.3 : 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    tipo,
+                                    style: TextStyle(
+                                      fontSize: 11.8,
+                                      fontWeight: FontWeight.w700,
+                                      color: selected
+                                          ? Colors.white
+                                          : McColors.petrolBase,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
                         ),
                         const SizedBox(height: 14),
 
                         // 2. PLACA (SEGUNDO - CON VERIFICACIÓN)
                         TextFormField(
                           controller: _platesController,
+                          focusNode: _platesFocus,
+                          autovalidateMode: _fieldValidateMode('placa'),
+                          onChanged: (_) => setState(() => _touched.add('placa')),
                           textCapitalization: TextCapitalization.characters,
                           inputFormatters: [
                             FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
@@ -1167,6 +1484,11 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                             labelText: 'PLACA',
                             hintText: 'Ej. ABC123 o ABC12D',
                             prefixIcon: Icons.confirmation_number_outlined,
+                            isError: _hasFieldError(
+                                  'placa',
+                                  VehicleValidators.validatePlaca(_platesController.text),
+                                ) ||
+                                (_plateError != null && _plateError!.isNotEmpty),
                             suffixIcon: _plateVerifying
                                 ? const Padding(
                                     padding: EdgeInsets.all(12),
@@ -1182,7 +1504,8 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                                         ? const Icon(Icons.cancel, color: AppColors.danger, size: 22)
                                         : null,
                           ),
-                          validator: VehicleValidators.validatePlaca,
+                          validator: (v) =>
+                              VehicleValidators.validatePlaca(v) ?? _plateError,
                         ),
                         // Plate verification status
                         if (_buildPlateStatus() != null) _buildPlateStatus()!,
@@ -1191,10 +1514,17 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                         // 3. MARCA
                         TextFormField(
                           controller: _brandController,
+                          focusNode: _brandFocus,
+                          autovalidateMode: _fieldValidateMode('marca'),
+                          onChanged: (_) => setState(() => _touched.add('marca')),
                           decoration: _inputDecoration(
                             labelText: 'MARCA',
                             hintText: 'Ej. Toyota, Chevrolet, Mazda',
                             prefixIcon: Icons.directions_car_outlined,
+                            isError: _hasFieldError(
+                              'marca',
+                              VehicleValidators.validateMarca(_brandController.text),
+                            ),
                           ),
                           validator: VehicleValidators.validateMarca,
                         ),
@@ -1203,10 +1533,17 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                         // 4. MODELO
                         TextFormField(
                           controller: _modelController,
+                          focusNode: _modelFocus,
+                          autovalidateMode: _fieldValidateMode('modelo'),
+                          onChanged: (_) => setState(() => _touched.add('modelo')),
                           decoration: _inputDecoration(
                             labelText: 'MODELO',
                             hintText: 'Ej. Corolla, Tracker, Mazda 3',
                             prefixIcon: Icons.car_rental_outlined,
+                            isError: _hasFieldError(
+                              'modelo',
+                              VehicleValidators.validateModelo(_modelController.text),
+                            ),
                           ),
                           validator: VehicleValidators.validateModelo,
                         ),
@@ -1215,11 +1552,18 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                         // 5. AÑO
                         TextFormField(
                           controller: _yearController,
+                          focusNode: _yearFocus,
+                          autovalidateMode: _fieldValidateMode('anio'),
+                          onChanged: (_) => setState(() => _touched.add('anio')),
                           keyboardType: TextInputType.number,
                           decoration: _inputDecoration(
                             labelText: 'AÑO',
                             hintText: 'Ej. 2024',
                             prefixIcon: Icons.calendar_today_outlined,
+                            isError: _hasFieldError(
+                              'anio',
+                              VehicleValidators.validateAnio(_yearController.text),
+                            ),
                           ),
                           inputFormatters: [
                             FilteringTextInputFormatter.digitsOnly,
@@ -1232,10 +1576,17 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                         // 6. COLOR
                         TextFormField(
                           controller: _colorController,
+                          focusNode: _colorFocus,
+                          autovalidateMode: _fieldValidateMode('color'),
+                          onChanged: (_) => setState(() => _touched.add('color')),
                           decoration: _inputDecoration(
                             labelText: 'COLOR',
                             hintText: 'Ej. Blanco, Negro, Gris',
                             prefixIcon: Icons.palette_outlined,
+                            isError: _hasFieldError(
+                              'color',
+                              VehicleValidators.validateColor(_colorController.text),
+                            ),
                           ),
                           validator: VehicleValidators.validateColor,
                         ),
@@ -1254,26 +1605,63 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                     const SizedBox(height: 12),
                     _buildCardContainer(
                       children: [
-                        _buildImagePicker(
-                          label: 'Tarjeta de Propiedad',
-                          file: _tarjetaPropiedadFile,
-                          url: _tarjetaPropiedadUrl,
-                          isRequired: true,
-                          onTap: () => _pickImage(
-                            title: 'Subir Tarjeta de Propiedad',
-                            onPicked: (file) {
-                              setState(() {
-                                _tarjetaPropiedadFile = file;
-                                _tarjetaPropiedadUrl = null;
-                              });
-                            },
-                          ),
-                          onRemove: (_tarjetaPropiedadFile != null || _tarjetaPropiedadUrl != null)
-                              ? () => setState(() {
-                                    _tarjetaPropiedadFile = null;
-                                    _tarjetaPropiedadUrl = null;
-                                  })
-                              : null,
+                        Builder(
+                          builder: (_) {
+                            final tarjetaErr = VehicleValidators.validateTarjetaPropiedad(
+                              tieneArchivo: _tarjetaPropiedadFile != null,
+                              url: _tarjetaPropiedadUrl,
+                            );
+                            final showErr = _hasFieldError('tarjeta', tarjetaErr);
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildImagePicker(
+                                  label: 'Tarjeta de Propiedad',
+                                  file: _tarjetaPropiedadFile,
+                                  url: _tarjetaPropiedadUrl,
+                                  isRequired: true,
+                                  hasError: showErr,
+                                  onTap: () => _pickImage(
+                                    title: 'Subir Tarjeta de Propiedad',
+                                    onPicked: (file) {
+                                      setState(() {
+                                        _touched.add('tarjeta');
+                                        _tarjetaPropiedadFile = file;
+                                        _tarjetaPropiedadUrl = null;
+                                      });
+                                    },
+                                  ),
+                                  onRemove: (_tarjetaPropiedadFile != null || _tarjetaPropiedadUrl != null)
+                                      ? () => setState(() {
+                                            _touched.add('tarjeta');
+                                            _tarjetaPropiedadFile = null;
+                                            _tarjetaPropiedadUrl = null;
+                                          })
+                                      : null,
+                                ),
+                                if (showErr && tarjetaErr != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 8, left: 4),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.error_outline_rounded, size: 15, color: McColors.danger),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            tarjetaErr,
+                                            style: const TextStyle(
+                                              color: McColors.danger,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -1312,37 +1700,75 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                     const SizedBox(height: 12),
                     _buildCardContainer(
                       children: [
-                        Row(
-                          children: List.generate(3, (i) {
-                            return Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                  left: i == 0 ? 0 : 6,
-                                  right: i == 2 ? 0 : 6,
+                        Builder(
+                          builder: (_) {
+                            final fotosCount = List.generate(
+                              3,
+                              (i) => _photoFiles[i] != null || (_photoUrls[i] != null && _photoUrls[i]!.isNotEmpty),
+                            ).where((v) => v).length;
+                            final fotosErr = VehicleValidators.validateCantidadFotos(fotosCount);
+                            final showErr = _hasFieldError('fotos', fotosErr);
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: List.generate(3, (i) {
+                                    return Expanded(
+                                      child: Padding(
+                                        padding: EdgeInsets.only(
+                                          left: i == 0 ? 0 : 6,
+                                          right: i == 2 ? 0 : 6,
+                                        ),
+                                        child: _buildImagePicker(
+                                          label: 'Foto ${i + 1}',
+                                          file: _photoFiles[i],
+                                          url: _photoUrls[i],
+                                          hasError: showErr && i == 0,
+                                          onTap: () => _pickImage(
+                                            title: 'Subir Foto ${i + 1}',
+                                            onPicked: (file) {
+                                              setState(() {
+                                                _touched.add('fotos');
+                                                _photoFiles[i] = file;
+                                                _photoUrls[i] = null;
+                                              });
+                                            },
+                                          ),
+                                          onRemove: (_photoFiles[i] != null || (_photoUrls[i] != null && _photoUrls[i]!.isNotEmpty))
+                                              ? () => setState(() {
+                                                    _touched.add('fotos');
+                                                    _photoFiles[i] = null;
+                                                    _photoUrls[i] = null;
+                                                  })
+                                              : null,
+                                        ),
+                                      ),
+                                    );
+                                  }),
                                 ),
-                                child: _buildImagePicker(
-                                  label: 'Foto ${i + 1}',
-                                  file: _photoFiles[i],
-                                  url: _photoUrls[i],
-                                  onTap: () => _pickImage(
-                                    title: 'Subir Foto ${i + 1}',
-                                    onPicked: (file) {
-                                      setState(() {
-                                        _photoFiles[i] = file;
-                                        _photoUrls[i] = null;
-                                      });
-                                    },
+                                if (showErr && fotosErr != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 10, left: 4),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.error_outline_rounded, size: 15, color: McColors.danger),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            fotosErr,
+                                            style: const TextStyle(
+                                              color: McColors.danger,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  onRemove: (_photoFiles[i] != null || (_photoUrls[i] != null && _photoUrls[i]!.isNotEmpty))
-                                      ? () => setState(() {
-                                            _photoFiles[i] = null;
-                                            _photoUrls[i] = null;
-                                          })
-                                      : null,
-                                ),
-                              ),
+                              ],
                             );
-                          }),
+                          },
                         ),
                       ],
                     ),
@@ -1361,15 +1787,23 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                       children: [
                         // FECHA VENCIMIENTO SOAT
                         GestureDetector(
-                          onTap: _selectSoatDate,
+                          onTap: () async {
+                            await _selectSoatDate();
+                            if (mounted) setState(() => _touched.add('soat'));
+                          },
                           child: AbsorbPointer(
                             child: TextFormField(
                               controller: _soatDateController,
+                              autovalidateMode: _fieldValidateMode('soat'),
                               decoration: _inputDecoration(
                                 labelText: 'FECHA VENCIMIENTO DEL SOAT',
                                 hintText: 'Seleccionar fecha',
                                 prefixIcon: Icons.event_available_outlined,
                                 isRequired: true,
+                                isError: _hasFieldError(
+                                  'soat',
+                                  VehicleValidators.validateFechaVencimiento(_fechaVencimientoSoat, 'del SOAT'),
+                                ),
                               ),
                               validator: (_) =>
                                   VehicleValidators.validateFechaVencimiento(_fechaVencimientoSoat, 'del SOAT'),
@@ -1380,15 +1814,26 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
 
                         // FECHA VENCIMIENTO TECNOMECÁNICA
                         GestureDetector(
-                          onTap: _selectTecnoDate,
+                          onTap: () async {
+                            await _selectTecnoDate();
+                            if (mounted) setState(() => _touched.add('tecno'));
+                          },
                           child: AbsorbPointer(
                             child: TextFormField(
                               controller: _tecnoDateController,
+                              autovalidateMode: _fieldValidateMode('tecno'),
                               decoration: _inputDecoration(
                                 labelText: 'FECHA VENCIMIENTO TECNOMECÁNICA',
                                 hintText: 'Seleccionar fecha',
                                 prefixIcon: Icons.event_available_outlined,
                                 isRequired: true,
+                                isError: _hasFieldError(
+                                  'tecno',
+                                  VehicleValidators.validateFechaVencimiento(
+                                    _fechaVencimientoTecnomecanica,
+                                    'de la tecnomecánica',
+                                  ),
+                                ),
                               ),
                               validator: (_) => VehicleValidators.validateFechaVencimiento(
                                 _fechaVencimientoTecnomecanica,
@@ -1405,74 +1850,15 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                     // ═══════════════════════════════════════════
                     // BOTÓN GUARDAR
                     // ═══════════════════════════════════════════
-                    SizedBox(
-                      width: double.infinity,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          gradient: const LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [
-                              AppColors.petrolBase,
-                              AppColors.petrolDark,
-                            ],
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.petrolDark.withOpacity(0.25),
-                              blurRadius: 12,
-                              offset: const Offset(0, 5),
-                            ),
-                          ],
-                        ),
-                        child: ElevatedButton(
-                          onPressed: (_isLoading || _plateVerifying || (_plateError != null && _plateError!.isNotEmpty))
-                              ? null
-                              : _submit,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            foregroundColor: AppColors.white,
-                            disabledBackgroundColor: Colors.transparent,
-                            disabledForegroundColor: Colors.white70,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          child: _isLoading
-                              ? Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const SizedBox(
-                                      height: 22,
-                                      width: 22,
-                                      child: CircularProgressIndicator(
-                                        color: Colors.white,
-                                        strokeWidth: 2.2,
-                                      ),
-                                    ),
-                                    if (_uploadStatus != null) ...[
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        _uploadStatus!,
-                                        style: const TextStyle(fontSize: 12, color: Colors.white70),
-                                      ),
-                                    ],
-                                  ],
-                                )
-                              : Text(
-                                  isEditing ? 'Guardar Cambios' : 'Registrar Vehículo',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.3,
-                                  ),
-                                ),
-                        ),
-                      ),
+                    McPillButton(
+                      label: isEditing ? 'Guardar Cambios' : 'Registrar Vehículo',
+                      icon: isEditing ? Icons.check_rounded : Icons.north_east_rounded,
+                      isLoading: _isLoading,
+                      onTap: (_isLoading ||
+                              _plateVerifying ||
+                              (_plateError != null && _plateError!.isNotEmpty))
+                          ? null
+                          : _submit,
                     ),
                     const SizedBox(height: 24),
                   ],

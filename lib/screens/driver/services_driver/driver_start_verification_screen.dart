@@ -301,63 +301,117 @@ class _DriverStartVerificationScreenState
               // Report button
               TextButton(
                 onPressed: () {
-                  // Show report modal
+                  final reportCtrl = TextEditingController();
+                  bool touched = false;
+                  String? errorText;
+
+                  String? validateReport(String val) {
+                    final v = val.trim();
+                    if (v.isEmpty) return 'Describe el problema antes de enviar.';
+                    if (v.length < 5) return 'Ingresa al menos 5 caracteres.';
+                    return null;
+                  }
+
                   showDialog(
                     context: context,
-                    builder: (context) => AlertDialog(
-                      backgroundColor: AppColors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      title: const Text(
-                        'Reportar Servicio',
-                        style: TextStyle(color: AppColors.textPrimary),
-                      ),
-                      content: TextField(
-                        maxLines: 4,
-                        decoration: InputDecoration(
-                          hintText: 'Describe el problema...',
-                          hintStyle: const TextStyle(color: AppColors.slateGray),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: AppColors.borderGray),
+                    builder: (dialogCtx) => StatefulBuilder(
+                      builder: (ctx, setDialogState) {
+                        final hasError = touched && errorText != null;
+                        return AlertDialog(
+                          backgroundColor: AppColors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
                           ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: AppColors.borderGray),
+                          title: const Text(
+                            'Reportar Servicio',
+                            style: TextStyle(color: AppColors.textPrimary),
                           ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: AppColors.petrolBase, width: 2),
-                          ),
-                        ),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                          },
-                          child: const Text(
-                            'Cancelar',
-                            style: TextStyle(color: AppColors.slateGray),
-                          ),
-                        ),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.petrolDark,
-                            foregroundColor: AppColors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                          content: TextField(
+                            controller: reportCtrl,
+                            maxLines: 4,
+                            onChanged: (val) {
+                              setDialogState(() {
+                                touched = true;
+                                errorText = validateReport(val);
+                              });
+                            },
+                            decoration: InputDecoration(
+                              hintText: 'Describe el problema...',
+                              hintStyle: const TextStyle(color: AppColors.slateGray),
+                              errorText: hasError ? errorText : null,
+                              filled: true,
+                              fillColor: hasError
+                                  ? const Color(0xFFFFF5F6)
+                                  : AppColors.background,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(
+                                  color: hasError
+                                      ? const Color(0xFFDC2626)
+                                      : AppColors.borderGray,
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(
+                                  color: hasError
+                                      ? const Color(0xFFDC2626)
+                                      : AppColors.borderGray,
+                                  width: hasError ? 1.5 : 1,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(
+                                  color: hasError
+                                      ? const Color(0xFFDC2626)
+                                      : AppColors.petrolBase,
+                                  width: 2,
+                                ),
+                              ),
                             ),
                           ),
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                          },
-                          child: const Text('Enviar'),
-                        ),
-                      ],
+                          actions: [
+                            TextButton(
+                              onPressed: () {
+                                Navigator.of(dialogCtx).pop();
+                              },
+                              child: const Text(
+                                'Cancelar',
+                                style: TextStyle(color: AppColors.slateGray),
+                              ),
+                            ),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.petrolDark,
+                                foregroundColor: AppColors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onPressed: () {
+                                final err = validateReport(reportCtrl.text);
+                                if (err != null) {
+                                  setDialogState(() {
+                                    touched = true;
+                                    errorText = err;
+                                  });
+                                  return;
+                                }
+                                Navigator.of(dialogCtx).pop();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Reporte enviado correctamente.'),
+                                  ),
+                                );
+                              },
+                              child: const Text('Enviar'),
+                            ),
+                          ],
+                        );
+                      },
                     ),
-                  );
+                  ).then((_) => reportCtrl.dispose());
                 },
                 child: const Text(
                   'Reportar problema',

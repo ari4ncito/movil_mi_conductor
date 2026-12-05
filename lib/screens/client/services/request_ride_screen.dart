@@ -1,30 +1,148 @@
 import 'package:flutter/material.dart';
+import '../../../theme/mc_theme.dart';
+import '../../../widgets/mc_ui.dart';
 import '../client_home_screen.dart';
 
-// ─────────────────────────────────────────────
-// Paleta de la app: azul petróleo, escalas de azul oscuro,
-// grises y un acento en naranja.
-// ─────────────────────────────────────────────
 class AppColors {
-  static const Color background = Color(0xFFF2F5F6);
-  static const Color petrolDark = Color(0xFF0B3B4A);
-  static const Color petrolBase = Color(0xFF12566B);
-  static const Color petrolLight = Color(0xFF1D7A94);
-  static const Color petrolPale = Color(0xFFDCE9EA);
-  static const Color petrolTint = Color(0xFFE7F0F2);
-  static const Color slateGray = Color(0xFF5C6B73);
-  static const Color borderGray = Color(0xFFE1E7E9);
-  static const Color textPrimary = Color(0xFF16262D);
-  static const Color textSecondary = Color(0xFF6B7C80);
-  static const Color accentOrange = Color(0xFFE8821E);
-  static const Color accentOrangeDark = Color(0xFFC96A1B);
-  static const Color accentOrangeSoft = Color(0xFFFCEADA);
-  static const Color statusGreen = Color(0xFF4ADE80);
+  static const Color background = McColors.background;
+  static const Color petrolDark = McColors.bgDeep;
+  static const Color petrolBase = McColors.petrolBase;
+  static const Color petrolLight = McColors.petrolLight;
+  static const Color petrolPale = McColors.petrolPale;
+  static const Color petrolTint = McColors.petrolTint;
+  static const Color slateGray = McColors.textSecondary;
+  static const Color borderGray = McColors.border;
+  static const Color textPrimary = McColors.textPrimary;
+  static const Color textSecondary = McColors.textSecondary;
+  static const Color accentOrange = McColors.accent;
+  static const Color accentOrangeDark = McColors.accentDeep;
+  static const Color accentOrangeSoft = McColors.accentSoft;
+  static const Color statusGreen = McColors.success;
   static const Color white = Colors.white;
 }
 
-class RequestRideScreen extends StatelessWidget {
+class _ScenarioItem {
+  final String number;
+  final String title;
+  final String subtitle;
+  final String tag;
+  final IconData icon;
+
+  const _ScenarioItem({
+    required this.number,
+    required this.title,
+    required this.subtitle,
+    required this.tag,
+    required this.icon,
+  });
+}
+
+class _HowStep {
+  final String step;
+  final String title;
+  final String detail;
+  final IconData icon;
+
+  const _HowStep({
+    required this.step,
+    required this.title,
+    required this.detail,
+    required this.icon,
+  });
+}
+
+class RequestRideScreen extends StatefulWidget {
   const RequestRideScreen({super.key});
+
+  @override
+  State<RequestRideScreen> createState() => _RequestRideScreenState();
+}
+
+class _RequestRideScreenState extends State<RequestRideScreen> {
+  int _selectedStep = 0;
+  int _selectedScenario = 0;
+  final ScrollController _carouselController = ScrollController();
+
+  static const List<_ScenarioItem> _scenarios = [
+    _ScenarioItem(
+      number: '01',
+      title: 'Saliste a celebrar',
+      subtitle: 'Brindaste con amigos y tu carro vuelve seguro a casa contigo.',
+      tag: 'Nocturno',
+      icon: Icons.nightlife_rounded,
+    ),
+    _ScenarioItem(
+      number: '02',
+      title: 'Cansancio físico',
+      subtitle: 'Tras una jornada larga, deja que un profesional tome el volante.',
+      tag: 'Comodidad',
+      icon: Icons.airline_seat_recline_extra_rounded,
+    ),
+    _ScenarioItem(
+      number: '03',
+      title: 'Tu carro quedó lejos',
+      subtitle: 'Recogemos tu vehículo en la oficina, parqueadero o domicilio.',
+      tag: 'Traslado',
+      icon: Icons.local_parking_rounded,
+    ),
+    _ScenarioItem(
+      number: '04',
+      title: 'Taller o aeropuerto',
+      subtitle: 'Llevamos tu auto al punto que indiques con inspección fotográfica.',
+      tag: 'Programado',
+      icon: Icons.flight_takeoff_rounded,
+    ),
+  ];
+
+  static const List<_HowStep> _steps = [
+    _HowStep(
+      step: '01',
+      title: 'Solicita',
+      detail: 'Elige tu vehículo registrado, indica punto de recogida y destino en segundos.',
+      icon: Icons.edit_location_alt_rounded,
+    ),
+    _HowStep(
+      step: '02',
+      title: 'Inspección',
+      detail: 'El conductor verifica y registra evidencia fotográfica del vehículo antes de salir.',
+      icon: Icons.verified_user_rounded,
+    ),
+    _HowStep(
+      step: '03',
+      title: 'Ruta en vivo',
+      detail: 'Visualiza el trayecto en tiempo real hasta la entrega segura en tu destino.',
+      icon: Icons.route_rounded,
+    ),
+  ];
+
+  @override
+  void dispose() {
+    _carouselController.dispose();
+    super.dispose();
+  }
+
+  void _scrollScenarios(double delta) {
+    if (!_carouselController.hasClients) return;
+    final target = (_carouselController.offset + delta).clamp(
+      0.0,
+      _carouselController.position.maxScrollExtent,
+    );
+    _carouselController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 340),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _openRequestForm({String? tipoServicio}) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => ClientHomeScreen(
+          tipoServicio: tipoServicio,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,14 +150,11 @@ class RequestRideScreen extends StatelessWidget {
       backgroundColor: AppColors.background,
       body: Stack(
         children: [
-          // Fondo claro corporativo con patrón urbano vectorial sutil
           Positioned.fill(
             child: CustomPaint(
               painter: _LightUrbanPatternPainter(),
             ),
           ),
-
-          // Contenido principal adaptable sin desbordamientos ni restricciones inválidas
           SafeArea(
             top: false,
             child: Column(
@@ -47,21 +162,27 @@ class RequestRideScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildHeroCard(),
-                        const SizedBox(height: 16),
-                        _buildHowItWorksCard(),
+                        McAnimatedEntrance(child: _buildHeroCard()),
+                        const SizedBox(height: 18),
+                        McAnimatedEntrance(
+                          delay: const Duration(milliseconds: 80),
+                          child: _buildScenarioCarousel(),
+                        ),
+                        const SizedBox(height: 18),
+                        McAnimatedEntrance(
+                          delay: const Duration(milliseconds: 150),
+                          child: _buildHowItWorksCard(),
+                        ),
                       ],
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                  child: _buildRequestRideCard(context),
-                ),
+                _buildBottomCtaBar(),
               ],
             ),
           ),
@@ -73,50 +194,45 @@ class RequestRideScreen extends StatelessWidget {
   Widget _buildHeroCard() {
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.petrolDark,
-            AppColors.petrolBase,
-            AppColors.petrolLight,
-          ],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.petrolDark.withValues(alpha: 0.24),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(26),
+        gradient: McColors.heroGradient,
+        boxShadow: McColors.heroShadow(),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(26),
         child: Stack(
           children: [
-            // Círculos decorativos sutiles
             Positioned(
-              right: -24,
-              top: -24,
+              right: -36,
+              top: -36,
               child: Container(
-                width: 112,
-                height: 112,
+                width: 170,
+                height: 170,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.white.withValues(alpha: 0.08),
+                  gradient: RadialGradient(
+                    colors: [
+                      McColors.accent.withValues(alpha: 0.28),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               ),
             ),
             Positioned(
-              right: 28,
-              bottom: -34,
+              left: -40,
+              bottom: -50,
               child: Container(
-                width: 84,
-                height: 84,
+                width: 160,
+                height: 160,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.accentOrange.withValues(alpha: 0.22),
+                  gradient: RadialGradient(
+                    colors: [
+                      McColors.petrolLight.withValues(alpha: 0.32),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -125,59 +241,100 @@ class RequestRideScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.white.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: AppColors.white.withValues(alpha: 0.22),
-                      ),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircleAvatar(
-                          radius: 4,
-                          backgroundColor: AppColors.statusGreen,
-                        ),
-                        SizedBox(width: 7),
-                        Flexible(
-                          child: Text(
-                            'Conductores disponibles 24/7',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppColors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.2),
                             ),
                           ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              McPulseDot(color: McColors.accent, size: 6.5),
+                              SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'CONDUCTOR ELEGIDO 24/7',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.3,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 10),
+                      const McBrandLogo(size: 40),
+                    ],
                   ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    '¿A dónde te llevamos en tu vehículo hoy?',
-                    style: TextStyle(
-                      color: AppColors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      height: 1.25,
+                  const SizedBox(height: 16),
+                  RichText(
+                    text: const TextSpan(
+                      style: TextStyle(
+                        fontFamily: 'Arial',
+                        color: Colors.white,
+                        fontSize: 22.5,
+                        fontWeight: FontWeight.w800,
+                        height: 1.18,
+                        letterSpacing: -0.2,
+                      ),
+                      children: [
+                        TextSpan(text: 'Tú disfruta el momento.\n'),
+                        TextSpan(text: 'Te llevamos '),
+                        TextSpan(
+                          text: 'a casa',
+                          style: TextStyle(
+                            color: McColors.accent,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                        TextSpan(text: '.'),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Un conductor asignado maneja tu propio auto por ti, seguro y sin estrés.',
+                    'Un conductor verificado maneja tu propio vehículo hasta tu destino con ruta visible en todo momento.',
                     style: TextStyle(
-                      color: AppColors.white.withValues(alpha: 0.85),
-                      fontSize: 13,
-                      height: 1.4,
+                      color: Colors.white.withValues(alpha: 0.78),
+                      fontSize: 12.8,
+                      height: 1.45,
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _heroTrustChip(
+                        Icons.verified_rounded,
+                        'Verificados',
+                      ),
+                      _heroTrustChip(
+                        Icons.photo_camera_outlined,
+                        'Inspección',
+                      ),
+                      _heroTrustChip(
+                        Icons.my_location_rounded,
+                        'Ruta en vivo',
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -188,20 +345,221 @@ class RequestRideScreen extends StatelessWidget {
     );
   }
 
+  Widget _heroTrustChip(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.14),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: McColors.accent, size: 14),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScenarioCarousel() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  McEyebrow(text: 'Nuestro servicio'),
+                  SizedBox(height: 4),
+                  Text(
+                    '¿Cuándo necesitas un conductor?',
+                    style: TextStyle(
+                      fontSize: 17.5,
+                      fontWeight: FontWeight.w800,
+                      color: McColors.bgDeep,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _carouselArrow(
+              icon: Icons.chevron_left_rounded,
+              onTap: () => _scrollScenarios(-220),
+            ),
+            const SizedBox(width: 6),
+            _carouselArrow(
+              icon: Icons.chevron_right_rounded,
+              onTap: () => _scrollScenarios(220),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 158,
+          child: ListView.separated(
+            controller: _carouselController,
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            itemCount: _scenarios.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final item = _scenarios[index];
+              final isSelected = _selectedScenario == index;
+              return McPressable(
+                onTap: () {
+                  setState(() => _selectedScenario = index);
+                  _openRequestForm(tipoServicio: 'Conductor Elegido - ${item.title}');
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 240),
+                  width: 215,
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    gradient: isSelected ? McColors.heroGradient : null,
+                    color: isSelected ? null : Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isSelected
+                          ? McColors.accent.withValues(alpha: 0.7)
+                          : McColors.border,
+                      width: isSelected ? 1.5 : 1,
+                    ),
+                    boxShadow: isSelected
+                        ? McColors.heroShadow()
+                        : McColors.softCardShadow(opacity: 0.05),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? McColors.accent
+                                  : McColors.petrolPale,
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Icon(
+                              item.icon,
+                              size: 19,
+                              color: isSelected
+                                  ? McColors.bgDeep
+                                  : McColors.petrolBase,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? Colors.white.withValues(alpha: 0.14)
+                                  : McColors.accentSoft,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${item.number} · ${item.tag}',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: isSelected
+                                    ? McColors.accent
+                                    : McColors.accentDeep,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Spacer(),
+                      Text(
+                        item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: isSelected
+                              ? Colors.white
+                              : McColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.8,
+                          height: 1.32,
+                          color: isSelected
+                              ? Colors.white.withValues(alpha: 0.78)
+                              : McColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _carouselArrow({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return McPressable(
+      onTap: onTap,
+      pressedScale: 0.9,
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: McColors.bgDeep,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: McColors.accent.withValues(alpha: 0.45),
+          ),
+          boxShadow: McColors.softCardShadow(opacity: 0.12),
+        ),
+        child: Icon(icon, color: Colors.white, size: 20),
+      ),
+    );
+  }
+
   Widget _buildHowItWorksCard() {
+    final activeStep = _steps[_selectedStep];
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderGray),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.petrolDark.withValues(alpha: 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: McColors.border),
+        boxShadow: McColors.softCardShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,230 +567,154 @@ class RequestRideScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Flexible(
-                child: Text(
-                  'ASÍ FUNCIONA',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.0,
-                    color: AppColors.petrolBase,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
+              const McEyebrow(text: 'Cómo funciona', color: McColors.petrolBase),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.accentOrangeSoft,
+                  color: McColors.accentSoft,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Text(
                   'En minutos',
                   style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.accentOrangeDark,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: McColors.accentDeep,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           Row(
-            children: [
-              _buildRouteEndpoint(
-                icon: Icons.person_outline_rounded,
-                label: 'Tu origen',
-                bgColor: AppColors.petrolPale,
-                iconColor: AppColors.petrolBase,
-              ),
-              Expanded(
+            children: List.generate(_steps.length, (index) {
+              final step = _steps[index];
+              final selected = _selectedStep == index;
+              return Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: 20),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      SizedBox(
-                        width: double.infinity,
-                        height: 2,
-                        child: CustomPaint(
-                          painter: _DashedRoutePainter(
-                            color: AppColors.petrolLight.withValues(alpha: 0.5),
+                  padding: EdgeInsets.only(right: index < 2 ? 8 : 0),
+                  child: McPressable(
+                    onTap: () => setState(() => _selectedStep = index),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? McColors.bgDeep
+                            : McColors.petrolTint,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: selected
+                              ? McColors.accent
+                              : McColors.border,
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(
+                            step.icon,
+                            size: 20,
+                            color: selected
+                                ? McColors.accent
+                                : McColors.petrolBase,
                           ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(
-                          color: AppColors.petrolBase,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.petrolBase.withValues(alpha: 0.25),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
+                          const SizedBox(height: 5),
+                          Text(
+                            step.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: selected
+                                  ? Colors.white
+                                  : McColors.textPrimary,
                             ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.directions_car_rounded,
-                          color: AppColors.white,
-                          size: 18,
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              _buildRouteEndpoint(
-                icon: Icons.location_pin,
-                label: 'Tu destino',
-                bgColor: AppColors.accentOrangeSoft,
-                iconColor: AppColors.accentOrange,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRouteEndpoint({
-    required IconData icon,
-    required String label,
-    required Color bgColor,
-    required Color iconColor,
-  }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: bgColor,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.white, width: 2.5),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.petrolDark.withValues(alpha: 0.08),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Icon(icon, color: iconColor, size: 22),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRequestRideCard(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.borderGray),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.petrolDark.withValues(alpha: 0.1),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (context) => const ClientHomeScreen(),
-              ),
-            );
-          },
-          borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 18),
-            child: Row(
-              children: [
-                // Ícono del auto
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [AppColors.petrolLight, AppColors.petrolDark],
                     ),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.directions_car_outlined,
-                    color: AppColors.white,
-                    size: 24,
                   ),
                 ),
-                const SizedBox(width: 14),
-                // Texto
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Pedir Viaje',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+              );
+            }),
+          ),
+          const SizedBox(height: 12),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 240),
+            child: Container(
+              key: ValueKey(activeStep.step),
+              width: double.infinity,
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: McColors.background,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: McColors.border),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: const BoxDecoration(
+                      color: McColors.accent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Text(
+                        activeStep.step,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: McColors.bgDeep,
                         ),
                       ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Elige vehículo, origen y destino',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.textSecondary,
-                        ),
+                    ),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Text(
+                      activeStep.detail,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: McColors.textPrimary,
+                        height: 1.38,
                       ),
-                    ],
+                    ),
                   ),
-                ),
-                // Flecha
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.accentOrangeSoft,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.accentOrange,
-                    size: 28,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBottomCtaBar() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: const Border(top: BorderSide(color: McColors.border)),
+        boxShadow: [
+          BoxShadow(
+            color: McColors.bgDeep.withValues(alpha: 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: McPillButton(
+        label: 'Solicita tu conductor',
+        icon: Icons.north_east_rounded,
+        onTap: () => _openRequestForm(),
       ),
     );
   }
@@ -443,16 +725,15 @@ class _LightUrbanPatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final roadPaint = Paint()
-      ..color = AppColors.petrolPale.withValues(alpha: 0.65)
-      ..strokeWidth = 10
+      ..color = AppColors.petrolPale.withValues(alpha: 0.55)
+      ..strokeWidth = 9
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
 
     final blockPaint = Paint()
-      ..color = AppColors.petrolTint.withValues(alpha: 0.75)
+      ..color = AppColors.petrolTint.withValues(alpha: 0.7)
       ..style = PaintingStyle.fill;
 
-    // Manzanas redondeadas sutiles
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(size.width * 0.08, size.height * 0.56, 76, 52),
@@ -467,15 +748,7 @@ class _LightUrbanPatternPainter extends CustomPainter {
       ),
       blockPaint,
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(size.width * 0.34, size.height * 0.72, 68, 48),
-        const Radius.circular(12),
-      ),
-      blockPaint,
-    );
 
-    // Trazos curvos suaves simulando vías
     final path1 = Path()
       ..moveTo(-20, size.height * 0.54)
       ..quadraticBezierTo(
@@ -495,50 +768,8 @@ class _LightUrbanPatternPainter extends CustomPainter {
         size.height * 0.80,
       );
     canvas.drawPath(path2, roadPaint);
-
-    final path3 = Path()
-      ..moveTo(size.width * 0.24, size.height * 0.45)
-      ..quadraticBezierTo(
-        size.width * 0.30,
-        size.height * 0.68,
-        size.width * 0.20,
-        size.height + 20,
-      );
-    canvas.drawPath(path3, roadPaint);
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _DashedRoutePainter extends CustomPainter {
-  final Color color;
-
-  const _DashedRoutePainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round;
-
-    const double dashWidth = 6;
-    const double dashSpace = 5;
-    double startX = 0;
-
-    while (startX < size.width) {
-      final endX = (startX + dashWidth).clamp(0.0, size.width);
-      canvas.drawLine(
-        Offset(startX, size.height / 2),
-        Offset(endX, size.height / 2),
-        paint,
-      );
-      startX += dashWidth + dashSpace;
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DashedRoutePainter oldDelegate) =>
-      oldDelegate.color != color;
 }

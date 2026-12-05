@@ -3,26 +3,25 @@ import 'package:flutter/material.dart';
 
 import '../../../../services/auth_service.dart';
 import '../../../../services/vehiculo_service.dart';
+import '../../../../theme/mc_theme.dart';
+import '../../../../widgets/mc_ui.dart';
 import 'add_vehicle_screen.dart';
 
-// ─────────────────────────────────────────────
-// Paleta de colores oficial de la app
-// ─────────────────────────────────────────────
 class AppColors {
-  static const Color background = Color(0xFFF2F5F6);
-  static const Color petrolDark = Color(0xFF0B3B4A);
-  static const Color petrolBase = Color(0xFF12566B);
-  static const Color petrolLight = Color(0xFF1D7A94);
-  static const Color slateGray = Color(0xFF5C6B73);
-  static const Color borderGray = Color(0xFFE1E7E9);
-  static const Color textPrimary = Color(0xFF16262D);
-  static const Color accentOrange = Color(0xFFE8821E);
-  static const Color accentOrangeBg = Color(0xFFFCEADA);
+  static const Color background = McColors.background;
+  static const Color petrolDark = McColors.bgDeep;
+  static const Color petrolBase = McColors.petrolBase;
+  static const Color petrolLight = McColors.petrolLight;
+  static const Color slateGray = McColors.textSecondary;
+  static const Color borderGray = McColors.border;
+  static const Color textPrimary = McColors.textPrimary;
+  static const Color accentOrange = McColors.accent;
+  static const Color accentOrangeBg = McColors.accentSoft;
   static const Color white = Colors.white;
-  static const Color danger = Color(0xFFDC2626);
-  static const Color dangerBg = Color(0xFFFEE2E2);
-  static const Color success = Color(0xFF16A34A);
-  static const Color successBg = Color(0xFFDCFCE7);
+  static const Color danger = McColors.danger;
+  static const Color dangerBg = McColors.dangerSoft;
+  static const Color success = McColors.success;
+  static const Color successBg = McColors.successSoft;
   static const Color purple = Color(0xFF9333EA);
   static const Color purpleBg = Color(0xFFF3E8FF);
 }
@@ -219,43 +218,71 @@ class _MyVehiclesScreenState extends State<MyVehiclesScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Cabecera
+            // Cabecera moderna estilo landing
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 12, 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Mis vehículos',
-                          style: TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                decoration: BoxDecoration(
+                  gradient: McColors.heroGradient,
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: McColors.heroShadow(),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const McEyebrow(text: 'Mi garaje'),
+                          const SizedBox(height: 5),
+                          const Text(
+                            'Mis vehículos',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            _vehicles.isEmpty
+                                ? 'Administra los vehículos asociados a tu cuenta.'
+                                : '${_vehicles.length} ${_vehicles.length == 1 ? "vehículo activo" : "vehículos activos"}',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.74),
+                              fontSize: 12.5,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    McPressable(
+                      onTap: _cargarVehiculos,
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.2),
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _vehicles.isEmpty
-                              ? 'Administra los vehículos asociados a tu cuenta.'
-                              : '${_vehicles.length} ${_vehicles.length == 1 ? "vehículo activo" : "vehículos activos"}',
-                          style: const TextStyle(color: AppColors.slateGray, fontSize: 13),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                        child: const Icon(
+                          Icons.refresh_rounded,
+                          color: McColors.accent,
+                          size: 22,
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Actualizar lista',
-                    onPressed: _cargarVehiculos,
-                    icon: const Icon(Icons.refresh_rounded, color: AppColors.petrolBase),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
 
@@ -302,28 +329,13 @@ class _MyVehiclesScreenState extends State<MyVehiclesScreen> {
                         ),
             ),
 
-            // Botón inferior para agregar vehículo
+            // Botón inferior estilo píldora landing para agregar vehículo
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _addVehicle,
-                  icon: const Icon(Icons.add_rounded, size: 22),
-                  label: const Text(
-                    'Agregar vehículo',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.petrolBase,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                ),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+              child: McPillButton(
+                label: 'Agregar vehículo',
+                icon: Icons.add_rounded,
+                onTap: _addVehicle,
               ),
             ),
           ],
@@ -642,6 +654,8 @@ class _MyVehiclesScreenState extends State<MyVehiclesScreen> {
   // ─────────────────────────────────────────────
   void _showVehicleDetails(dynamic vehicle) {
     final images = _extractVehicleImages(vehicle);
+    final tarjetaUrl = (vehicle['tarjetaPropiedad'] ?? '').toString().trim();
+    final placa = (vehicle['placa'] ?? '').toString().toUpperCase();
     final estado = (vehicle['estadoVehiculo'] ?? (vehicle['estado'] == false ? 'inactivo' : 'activo'))
         .toString()
         .toLowerCase();
@@ -652,207 +666,395 @@ class _MyVehiclesScreenState extends State<MyVehiclesScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.9,
           ),
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-            top: 14,
-            left: 20,
-            right: 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Barra indicadora superior
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.borderGray,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Cabecera del modal
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+            ),
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+              top: 14,
+              left: 20,
+              right: 20,
+            ),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${vehicle['marca'] ?? ''} ${vehicle['modelo'] ?? ''}'.trim(),
-                          style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
+                  // Barra indicadora superior
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.borderGray,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Cabecera del modal
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFF7D6),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: const Color(0xFFE6CA65), width: 1),
+                            Text(
+                              '${vehicle['marca'] ?? ''} ${vehicle['modelo'] ?? ''}'.trim(),
+                              style: const TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
                               ),
-                              child: Text(
-                                (vehicle['placa'] ?? '').toString().toUpperCase(),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontFamily: 'Arial',
-                                  fontSize: 12,
-                                ),
-                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: statusStyle['bg'] as Color,
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: statusStyle['border'] as Color),
-                              ),
-                              child: Text(
-                                statusStyle['label'] as String,
-                                style: TextStyle(
-                                  color: statusStyle['color'] as Color,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 11,
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFF7D6),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: const Color(0xFFE6CA65), width: 1),
+                                  ),
+                                  child: Text(
+                                    placa,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontFamily: 'Arial',
+                                      fontSize: 12,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: statusStyle['bg'] as Color,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: statusStyle['border'] as Color),
+                                  ),
+                                  child: Text(
+                                    statusStyle['label'] as String,
+                                    style: TextStyle(
+                                      color: statusStyle['color'] as Color,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close_rounded, color: AppColors.slateGray),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Carrusel de imágenes amplio si existen fotos (toca para hacer zoom)
+                  if (images.isNotEmpty) ...[
+                    Stack(
+                      children: [
+                        GestureDetector(
+                          onTap: () => showMcImageZoomDialog(
+                            ctx,
+                            title: 'Foto del Vehículo · $placa',
+                            imageUrl: images.first,
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: SizedBox(
+                              height: 170,
+                              width: double.infinity,
+                              child: VehicleCardImageCarousel(
+                                images: images,
+                                tipoVehiculo: vehicle['tipoVehiculo']?.toString() ?? 'Automóvil',
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 10,
+                          right: 10,
+                          child: McPressable(
+                            onTap: () => showMcImageZoomDialog(
+                              ctx,
+                              title: 'Foto del Vehículo · $placa',
+                              imageUrl: images.first,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: McColors.bgDeep.withValues(alpha: 0.8),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: McColors.accent.withValues(alpha: 0.6),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.zoom_in_rounded, color: McColors.accent, size: 14),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Ampliar',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close_rounded, color: AppColors.slateGray),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
+                    const SizedBox(height: 16),
+                  ],
 
-              // Carrusel de imágenes amplio si existen fotos
-              if (images.isNotEmpty) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: SizedBox(
-                    height: 170,
-                    width: double.infinity,
-                    child: VehicleCardImageCarousel(
-                      images: images,
-                      tipoVehiculo: vehicle['tipoVehiculo']?.toString() ?? 'Automóvil',
+                  // Tarjeta de Propiedad con Zoom interactivo
+                  if (tarjetaUrl.isNotEmpty) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: McColors.petrolTint,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: McColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Row(
+                                children: [
+                                  Icon(
+                                    Icons.badge_rounded,
+                                    size: 18,
+                                    color: McColors.petrolBase,
+                                  ),
+                                  SizedBox(width: 7),
+                                  Text(
+                                    'Tarjeta de Propiedad',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: McColors.bgDeep,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              McPressable(
+                                onTap: () => showMcImageZoomDialog(
+                                  ctx,
+                                  title: 'Tarjeta de Propiedad · $placa',
+                                  imageUrl: tarjetaUrl,
+                                ),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: McColors.bgDeep,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.zoom_in_rounded,
+                                        size: 14,
+                                        color: McColors.accent,
+                                      ),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'Hacer zoom',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          McPressable(
+                            onTap: () => showMcImageZoomDialog(
+                              ctx,
+                              title: 'Tarjeta de Propiedad · $placa',
+                              imageUrl: tarjetaUrl,
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(13),
+                              child: Stack(
+                                children: [
+                                  SizedBox(
+                                    height: 135,
+                                    width: double.infinity,
+                                    child: Image.network(
+                                      tarjetaUrl,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => Container(
+                                        color: Colors.white,
+                                        child: const Center(
+                                          child: Icon(
+                                            Icons.broken_image_outlined,
+                                            color: McColors.textSecondary,
+                                            size: 32,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    bottom: 8,
+                                    left: 8,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: McColors.bgDeep.withValues(alpha: 0.78),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: const Text(
+                                        'Toca para acercar y revisar detalles',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
+                    const SizedBox(height: 16),
+                  ],
 
-              // Si tiene motivo de cambio de estado
-              if (vehicle['motivoCambioEstado'] != null &&
-                  vehicle['motivoCambioEstado'].toString().trim().isNotEmpty) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: (statusStyle['bg'] as Color).withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: (statusStyle['border'] as Color).withOpacity(0.8)),
+                  // Si tiene motivo de cambio de estado
+                  if (vehicle['motivoCambioEstado'] != null &&
+                      vehicle['motivoCambioEstado'].toString().trim().isNotEmpty) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: (statusStyle['bg'] as Color).withOpacity(0.5),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: (statusStyle['border'] as Color).withOpacity(0.8)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Motivo de estado actual:',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: statusStyle['color'] as Color,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            vehicle['motivoCambioEstado'].toString(),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+
+                  // Tarjetas de especificaciones
+                  _detailRow('Tipo de vehículo', vehicle['tipoVehiculo'] ?? 'Automóvil'),
+                  _detailRow('Año', vehicle['anio']?.toString() ?? 'N/A'),
+                  _detailRow('Color', vehicle['color'] ?? 'N/A'),
+                  _detailRow('Vencimiento SOAT', _formatDate(vehicle['fechaVencimientoSoat'])),
+                  _detailRow(
+                    'Vencimiento Tecnomecánica',
+                    _formatDate(vehicle['fechaVencimientoTecnomecanica'] ?? vehicle['fechaRevisionTecnicoMecanica']),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+
+                  const SizedBox(height: 20),
+
+                  // Botones de acción en el modal
+                  Row(
                     children: [
-                      Text(
-                        'Motivo de estado actual:',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: statusStyle['color'] as Color,
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _mostrarModalCambioEstado(vehicle);
+                          },
+                          icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                          label: const Text('Cambiar estado'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.petrolBase,
+                            side: const BorderSide(color: AppColors.petrolBase, width: 1.2),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        vehicle['motivoCambioEstado'].toString(),
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.textPrimary,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _editVehicle(vehicle);
+                          },
+                          icon: const Icon(Icons.edit_rounded, size: 18),
+                          label: const Text('Editar datos'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.accentOrange,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 14),
-              ],
-
-              // Tarjetas de especificaciones
-              _detailRow('Tipo de vehículo', vehicle['tipoVehiculo'] ?? 'Automóvil'),
-              _detailRow('Año', vehicle['anio']?.toString() ?? 'N/A'),
-              _detailRow('Color', vehicle['color'] ?? 'N/A'),
-              _detailRow('Vencimiento SOAT', _formatDate(vehicle['fechaVencimientoSoat'])),
-              _detailRow(
-                'Vencimiento Tecnomecánica',
-                _formatDate(vehicle['fechaVencimientoTecnomecanica'] ?? vehicle['fechaRevisionTecnicoMecanica']),
-              ),
-
-              const SizedBox(height: 20),
-
-              // Botones de acción en el modal
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _mostrarModalCambioEstado(vehicle);
-                      },
-                      icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                      label: const Text('Cambiar estado'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.petrolBase,
-                        side: const BorderSide(color: AppColors.petrolBase, width: 1.2),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _editVehicle(vehicle);
-                      },
-                      icon: const Icon(Icons.edit_rounded, size: 18),
-                      label: const Text('Editar datos'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.accentOrange,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ),
-                  ),
                 ],
               ),
-            ],
+            ),
           ),
         );
       },

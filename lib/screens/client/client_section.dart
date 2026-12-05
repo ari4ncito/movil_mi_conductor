@@ -2,30 +2,25 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../services/cliente_service.dart';
+import '../../theme/mc_theme.dart';
+import '../../widgets/mc_ui.dart';
 import '../client/services/request_ride_screen.dart';
 import '../client/vehicles/my_vehicles_screen.dart';
 import '../shared/notifications_screen.dart';
 import 'client_history_screen.dart';
 import 'client_profile_screen.dart';
 
-// ─────────────────────────────────────────────
-// Paleta de la app: azul petróleo, escalas de azul oscuro,
-// grises y un acento en naranja.
-// (Misma paleta que en client_profile_screen.dart — lo ideal
-// es moverla a un solo archivo, ej. lib/theme/app_colors.dart,
-// e importarla en ambos lugares para no duplicarla.)
-// ─────────────────────────────────────────────
 class AppColors {
-  static const Color background = Color(0xFFF2F5F6);
-  static const Color petrolDark = Color(0xFF0B3B4A);
-  static const Color petrolBase = Color(0xFF12566B);
-  static const Color petrolLight = Color(0xFF1D7A94);
-  static const Color petrolPale = Color(0xFFE7F0F2);
-  static const Color slateGray = Color(0xFF5C6B73);
-  static const Color borderGray = Color(0xFFE1E7E9);
-  static const Color textPrimary = Color(0xFF16262D);
-  static const Color accentOrange = Color(0xFFE8821E);
-  static const Color accentOrangeSoft = Color(0xFFFBE3CB);
+  static const Color background = McColors.background;
+  static const Color petrolDark = McColors.bgDeep;
+  static const Color petrolBase = McColors.petrolBase;
+  static const Color petrolLight = McColors.petrolLight;
+  static const Color petrolPale = McColors.petrolPale;
+  static const Color slateGray = McColors.textSecondary;
+  static const Color borderGray = McColors.border;
+  static const Color textPrimary = McColors.textPrimary;
+  static const Color accentOrange = McColors.accent;
+  static const Color accentOrangeSoft = McColors.accentSoft;
   static const Color white = Colors.white;
 }
 
@@ -172,79 +167,111 @@ class _ClientSectionState extends State<ClientSection>
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      toolbarHeight: 68,
+      toolbarHeight: 72,
       centerTitle: false,
       elevation: 0,
       backgroundColor: Colors.transparent,
       automaticallyImplyLeading: false,
-      flexibleSpace: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [AppColors.petrolDark, AppColors.petrolBase],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x330B3B4A),
-              blurRadius: 14,
-              offset: Offset(0, 6),
+      flexibleSpace: ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Container(
+              decoration: const BoxDecoration(
+                gradient: McColors.heroGradient,
+              ),
+            ),
+            Positioned(
+              right: -30,
+              top: -35,
+              child: Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      McColors.accent.withValues(alpha: 0.22),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                height: 1,
+                color: Colors.white.withValues(alpha: 0.08),
+              ),
             ),
           ],
         ),
       ),
       title: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF1B5A63), Color(0xFF0B3B4A)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+          McPressable(
+            onTap: widget.isGuest ? null : () => _onNavTap(3),
+            child: Container(
+              width: 44,
+              height: 44,
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  colors: [McColors.accent, McColors.petrolLight],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: McColors.accent.withValues(alpha: 0.25),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
               ),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white.withOpacity(0.3),
-                width: 1.5,
-              ),
-            ),
-            child: widget.isGuest
-                ? const Icon(
-                    Icons.local_taxi_rounded,
-                    color: AppColors.white,
-                    size: 20,
-                  )
-                : (_fotoPerfil.isNotEmpty
-                    ? ClipOval(
-                        child: Image.network(
-                          _fotoPerfil,
-                          width: 40,
-                          height: 40,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Center(
+              child: Container(
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: McColors.bgDeep,
+                ),
+                child: widget.isGuest
+                    ? const McBrandLogo(size: 40, showGlow: false)
+                    : (_fotoPerfil.isNotEmpty
+                        ? ClipOval(
+                            child: Image.network(
+                              _fotoPerfil,
+                              width: 40,
+                              height: 40,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Center(
+                                child: Text(
+                                  _initials,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                        : Center(
                             child: Text(
                               _initials,
                               style: const TextStyle(
                                 fontSize: 14,
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w800,
                                 color: Colors.white,
                               ),
                             ),
-                          ),
-                        ),
-                      )
-                    : Center(
-                        child: Text(
-                          _initials,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      )),
+                          )),
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -254,25 +281,44 @@ class _ClientSectionState extends State<ClientSection>
               children: [
                 Text(
                   widget.isGuest
-                      ? 'MI CONDUCTOR'
+                      ? 'Mi Conductor.'
                       : (_nombreCliente.isNotEmpty
-                          ? 'Bienvenido, ${_nombreCliente.split(' ').first}'
-                          : 'Bienvenido'),
+                          ? 'Hola, ${_nombreCliente.split(' ').first}'
+                          : 'Mi Conductor.'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 17,
-                    letterSpacing: 0.2,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 17.5,
+                    letterSpacing: 0.1,
                     color: AppColors.white,
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  widget.isGuest ? 'Modo Invitado' : '¡Listo para viajar!',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w400,
-                    color: Colors.white.withOpacity(0.75),
-                  ),
+                Row(
+                  children: [
+                    McPulseDot(
+                      color: widget.isGuest
+                          ? McColors.accent
+                          : McColors.success,
+                      size: 6,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        widget.isGuest
+                            ? 'Modo Invitado'
+                            : 'Servicio disponible 24/7',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white.withValues(alpha: 0.78),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -281,19 +327,19 @@ class _ClientSectionState extends State<ClientSection>
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: AppColors.accentOrange.withOpacity(0.18),
+                color: McColors.accent.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: AppColors.accentOrange.withOpacity(0.5),
+                  color: McColors.accent.withValues(alpha: 0.55),
                   width: 1,
                 ),
               ),
               child: const Text(
                 'Invitado',
                 style: TextStyle(
-                  color: AppColors.accentOrange,
+                  color: McColors.accent,
                   fontSize: 11,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   letterSpacing: 0.3,
                 ),
               ),
@@ -302,55 +348,76 @@ class _ClientSectionState extends State<ClientSection>
       ),
       actions: [
         if (!widget.isGuest)
-          IconButton(
-            icon: const Icon(Icons.notifications_none, color: AppColors.white),
-            tooltip: 'Notificaciones',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const NotificationsScreen(),
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Center(
+              child: McPressable(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const NotificationsScreen(),
+                    ),
+                  );
+                },
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.16),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.notifications_none_rounded,
+                    color: Colors.white,
+                    size: 21,
+                  ),
                 ),
-              );
-            },
+              ),
+            ),
           ),
-        const SizedBox(width: 8),
       ],
     );
   }
 
   Widget _buildBottomNav() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.textPrimary.withOpacity(0.08),
-            blurRadius: 20,
-            offset: const Offset(0, -6),
-          ),
-        ],
-      ),
+      color: AppColors.background,
       child: SafeArea(
         top: false,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: List.generate(_navItems.length, (index) {
-            final item = _navItems[index];
-            final selected = _currentIndex == index;
-            return Expanded(
-              child: _NavButton(
-                selected: selected,
-                item: item,
-                onTap: () => _onNavTap(index),
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          decoration: BoxDecoration(
+            color: McColors.bgDeep,
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.09),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: McColors.bgDeep.withValues(alpha: 0.28),
+                blurRadius: 22,
+                offset: const Offset(0, 10),
               ),
-            );
-          }),
+            ],
+          ),
+          child: Row(
+            children: List.generate(_navItems.length, (index) {
+              final item = _navItems[index];
+              final selected = _currentIndex == index;
+              return Expanded(
+                child: _NavButton(
+                  selected: selected,
+                  item: item,
+                  onTap: () => _onNavTap(index),
+                ),
+              );
+            }),
+          ),
         ),
       ),
     );
@@ -382,71 +449,68 @@ class _NavButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return McPressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      splashColor: AppColors.petrolLight.withOpacity(0.15),
-      highlightColor: Colors.transparent,
+      pressedScale: 0.94,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         decoration: BoxDecoration(
-          color: selected ? AppColors.petrolPale : Colors.transparent,
-          borderRadius: BorderRadius.circular(18),
+          color: selected
+              ? McColors.accent.withValues(alpha: 0.16)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected
+                ? McColors.accent.withValues(alpha: 0.35)
+                : Colors.transparent,
+          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 260),
+              duration: const Duration(milliseconds: 240),
               curve: Curves.easeOutCubic,
-              width: 40,
-              height: 40,
+              width: 34,
+              height: 34,
               decoration: BoxDecoration(
-                gradient: selected
-                    ? const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [AppColors.petrolLight, AppColors.petrolDark],
-                      )
-                    : null,
-                color: selected ? null : Colors.transparent,
+                color: selected ? McColors.accent : Colors.transparent,
                 shape: BoxShape.circle,
                 boxShadow: selected
                     ? [
                         BoxShadow(
-                          color: AppColors.petrolBase.withOpacity(0.35),
+                          color: McColors.accent.withValues(alpha: 0.42),
                           blurRadius: 10,
-                          offset: const Offset(0, 4),
+                          offset: const Offset(0, 3),
                         ),
                       ]
-                    : [],
+                    : const [],
               ),
               child: Icon(
                 selected ? item.filledIcon : item.outlineIcon,
-                color: selected ? AppColors.white : AppColors.slateGray,
-                size: 21,
+                color: selected
+                    ? McColors.bgDeep
+                    : Colors.white.withValues(alpha: 0.65),
+                size: 20,
               ),
             ),
             const SizedBox(height: 4),
             AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 200),
               style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? AppColors.petrolDark : AppColors.slateGray,
+                fontFamily: 'Arial',
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                color: selected
+                    ? Colors.white
+                    : Colors.white.withValues(alpha: 0.6),
               ),
-              child: Text(item.label),
-            ),
-            const SizedBox(height: 2),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 260),
-              height: 3,
-              width: selected ? 16 : 0,
-              decoration: BoxDecoration(
-                color: AppColors.accentOrange,
-                borderRadius: BorderRadius.circular(2),
+              child: Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],

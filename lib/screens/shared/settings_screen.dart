@@ -272,11 +272,15 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   final _currentPasswordController = TextEditingController();
   final _newPasswordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _currentFocus = FocusNode();
+  final _newFocus = FocusNode();
+  final _confirmFocus = FocusNode();
 
   bool _obscureCurrent = true;
   bool _obscureNew = true;
   bool _obscureConfirm = true;
   bool _isSubmitting = false;
+  bool _confirmTouched = false;
 
   String? _currentError;
   String? _newError;
@@ -284,7 +288,43 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   String? _generalError;
 
   @override
+  void initState() {
+    super.initState();
+    _currentFocus.addListener(() {
+      if (!_currentFocus.hasFocus && mounted) {
+        setState(() {
+          _currentError = AuthValidators.validateCurrentPassword(
+            _currentPasswordController.text,
+          );
+        });
+      }
+    });
+    _newFocus.addListener(() {
+      if (!_newFocus.hasFocus && mounted) {
+        setState(() {
+          _newError =
+              AuthValidators.validateNewPassword(_newPasswordController.text);
+        });
+      }
+    });
+    _confirmFocus.addListener(() {
+      if (!_confirmFocus.hasFocus && mounted) {
+        setState(() {
+          _confirmTouched = true;
+          _confirmError = AuthValidators.validateConfirmPassword(
+            _confirmPasswordController.text,
+            _newPasswordController.text,
+          );
+        });
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _currentFocus.dispose();
+    _newFocus.dispose();
+    _confirmFocus.dispose();
     _currentPasswordController.dispose();
     _newPasswordController.dispose();
     _confirmPasswordController.dispose();
@@ -425,6 +465,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
             ],
             _buildPasswordInput(
               controller: _currentPasswordController,
+              focusNode: _currentFocus,
               label: 'Contraseña Actual',
               hint: 'Ingresa tu contraseña actual',
               obscureText: _obscureCurrent,
@@ -432,18 +473,17 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               onToggleVisibility: () {
                 setState(() => _obscureCurrent = !_obscureCurrent);
               },
-              onChanged: (_) {
-                if (_currentError != null || _generalError != null) {
-                  setState(() {
-                    _currentError = null;
-                    _generalError = null;
-                  });
-                }
+              onChanged: (val) {
+                setState(() {
+                  _currentError = AuthValidators.validateCurrentPassword(val);
+                  _generalError = null;
+                });
               },
             ),
             const SizedBox(height: 14),
             _buildPasswordInput(
               controller: _newPasswordController,
+              focusNode: _newFocus,
               label: 'Nueva Contraseña',
               hint: 'Mínimo 6 caracteres',
               obscureText: _obscureNew,
@@ -453,10 +493,10 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               },
               onChanged: (val) {
                 setState(() {
-                  _newError = val.isEmpty
-                      ? null
-                      : AuthValidators.validateNewPassword(val);
-                  if (_confirmPasswordController.text.isNotEmpty) {
+                  _newError = AuthValidators.validateNewPassword(val);
+                  if (_confirmTouched ||
+                      _confirmPasswordController.text.isNotEmpty) {
+                    _confirmTouched = true;
                     _confirmError = AuthValidators.validateConfirmPassword(
                       _confirmPasswordController.text,
                       val,
@@ -469,6 +509,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
             const SizedBox(height: 14),
             _buildPasswordInput(
               controller: _confirmPasswordController,
+              focusNode: _confirmFocus,
               label: 'Confirmar Nueva Contraseña',
               hint: 'Repite la contraseña',
               obscureText: _obscureConfirm,
@@ -478,12 +519,11 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               },
               onChanged: (val) {
                 setState(() {
-                  _confirmError = val.isEmpty
-                      ? null
-                      : AuthValidators.validateConfirmPassword(
-                          val,
-                          _newPasswordController.text,
-                        );
+                  _confirmTouched = true;
+                  _confirmError = AuthValidators.validateConfirmPassword(
+                    val,
+                    _newPasswordController.text,
+                  );
                   _generalError = null;
                 });
               },
@@ -547,6 +587,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
 
   Widget _buildPasswordInput({
     required TextEditingController controller,
+    FocusNode? focusNode,
     required String label,
     required String hint,
     required bool obscureText,
@@ -554,20 +595,22 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
     required ValueChanged<String> onChanged,
     String? errorText,
   }) {
+    final hasError = errorText != null && errorText.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF16262D),
+            color: hasError ? Colors.red.shade700 : const Color(0xFF16262D),
           ),
         ),
         const SizedBox(height: 6),
         TextField(
           controller: controller,
+          focusNode: focusNode,
           obscureText: obscureText,
           onChanged: onChanged,
           style: const TextStyle(fontSize: 15, color: Color(0xFF16262D)),
@@ -575,9 +618,9 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
             hintText: hint,
             hintStyle: const TextStyle(color: Color(0xFF9EACB2), fontSize: 14),
             errorText: errorText,
-            prefixIcon: const Icon(
+            prefixIcon: Icon(
               Icons.lock_outline,
-              color: Color(0xFF5C6B73),
+              color: hasError ? Colors.red.shade600 : const Color(0xFF5C6B73),
               size: 20,
             ),
             suffixIcon: IconButton(
@@ -585,35 +628,40 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                 obscureText
                     ? Icons.visibility_outlined
                     : Icons.visibility_off_outlined,
-                color: const Color(0xFF5C6B73),
+                color: hasError ? Colors.red.shade600 : const Color(0xFF5C6B73),
                 size: 20,
               ),
               onPressed: onToggleVisibility,
             ),
             filled: true,
-            fillColor: const Color(0xFFF7FAFA),
+            fillColor: hasError
+                ? const Color(0xFFFFF5F6)
+                : const Color(0xFFF7FAFA),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 14,
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFFE1E7E9)),
+              borderSide: BorderSide(
+                color: hasError ? Colors.red.shade500 : const Color(0xFFE1E7E9),
+                width: hasError ? 1.5 : 1,
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(
-                color: Color(0xFF12566B),
+              borderSide: BorderSide(
+                color: hasError ? Colors.red.shade600 : const Color(0xFF12566B),
                 width: 1.5,
               ),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.red.shade400),
+              borderSide: BorderSide(color: Colors.red.shade500, width: 1.5),
             ),
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.red.shade600, width: 1.5),
+              borderSide: BorderSide(color: Colors.red.shade600, width: 2),
             ),
           ),
         ),

@@ -6,18 +6,20 @@ import '../../services/auth_service.dart';
 import '../../services/usuario_service.dart';
 import '../../services/cliente_service.dart';
 import '../../services/cloudinary_service.dart';
+import '../../theme/mc_theme.dart';
 import '../../utils/validators.dart';
+import '../../widgets/mc_ui.dart';
 
 class AppColors {
-  static const Color background = Color(0xFFF2F5F6);
-  static const Color petrolDark = Color(0xFF0B3B4A);
-  static const Color petrolBase = Color(0xFF12566B);
-  static const Color petrolLight = Color(0xFF1D7A94);
-  static const Color petrolPale = Color(0xFFE7F0F2);
-  static const Color slateGray = Color(0xFF5C6B73);
-  static const Color borderGray = Color(0xFFE1E7E9);
-  static const Color textPrimary = Color(0xFF16262D);
-  static const Color accentOrange = Color(0xFFE8821E);
+  static const Color background = McColors.background;
+  static const Color petrolDark = McColors.bgDeep;
+  static const Color petrolBase = McColors.petrolBase;
+  static const Color petrolLight = McColors.petrolLight;
+  static const Color petrolPale = McColors.petrolPale;
+  static const Color slateGray = McColors.textSecondary;
+  static const Color borderGray = McColors.border;
+  static const Color textPrimary = McColors.textPrimary;
+  static const Color accentOrange = McColors.accent;
   static const Color white = Colors.white;
 }
 
@@ -43,6 +45,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _passwordActualController = TextEditingController();
   final _nuevaPasswordController = TextEditingController();
   final _confirmarPasswordController = TextEditingController();
+
+  // FocusNodes para validación inmediata al perder foco (blur)
+  final _nombreFocus = FocusNode();
+  final _apellidoFocus = FocusNode();
+  final _correoFocus = FocusNode();
+  final _telefonoFocus = FocusNode();
+  final _direccionFocus = FocusNode();
+  final _passwordActualFocus = FocusNode();
+  final _nuevaPasswordFocus = FocusNode();
+  final _confirmarPasswordFocus = FocusNode();
+
+  final Set<String> _touched = {};
+  bool _submittedOnce = false;
 
   String _tipoDocumento = 'CC';
   String _rol = '';
@@ -86,13 +101,65 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void initState() {
     super.initState();
     _correoController.addListener(_onCorreoChanged);
+    _bindBlurTouch(_nombreFocus, 'nombre');
+    _bindBlurTouch(_apellidoFocus, 'apellido');
+    _bindBlurTouch(_correoFocus, 'correo');
+    _bindBlurTouch(_telefonoFocus, 'telefono');
+    _bindBlurTouch(_direccionFocus, 'direccion');
+    _passwordActualFocus.addListener(() {
+      if (!_passwordActualFocus.hasFocus && mounted) {
+        setState(() {
+          _touched.add('passwordActual');
+          _passwordActualError = AuthValidators.validateCurrentPassword(
+            _passwordActualController.text,
+          );
+        });
+      }
+    });
+    _nuevaPasswordFocus.addListener(() {
+      if (!_nuevaPasswordFocus.hasFocus && mounted) {
+        setState(() {
+          _touched.add('nuevaPassword');
+          _nuevaPasswordError = AuthValidators.validateNewPassword(
+            _nuevaPasswordController.text,
+          );
+        });
+      }
+    });
+    _confirmarPasswordFocus.addListener(() {
+      if (!_confirmarPasswordFocus.hasFocus && mounted) {
+        setState(() {
+          _touched.add('confirmarPassword');
+          _confirmarPasswordError = AuthValidators.validateConfirmPassword(
+            _confirmarPasswordController.text,
+            _nuevaPasswordController.text,
+          );
+        });
+      }
+    });
     _cargarDatos();
+  }
+
+  void _bindBlurTouch(FocusNode node, String key) {
+    node.addListener(() {
+      if (!node.hasFocus && mounted) {
+        setState(() => _touched.add(key));
+      }
+    });
   }
 
   @override
   void dispose() {
     _correoDebounce?.cancel();
     _correoController.removeListener(_onCorreoChanged);
+    _nombreFocus.dispose();
+    _apellidoFocus.dispose();
+    _correoFocus.dispose();
+    _telefonoFocus.dispose();
+    _direccionFocus.dispose();
+    _passwordActualFocus.dispose();
+    _nuevaPasswordFocus.dispose();
+    _confirmarPasswordFocus.dispose();
     _nombreController.dispose();
     _apellidoController.dispose();
     _documentoController.dispose();
@@ -239,6 +306,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
       return;
     }
+
+    setState(() {
+      _submittedOnce = true;
+      _touched.addAll([
+        'nombre',
+        'apellido',
+        'correo',
+        'telefono',
+        'direccion',
+        'passwordActual',
+        'nuevaPassword',
+        'confirmarPassword',
+      ]);
+    });
 
     final formValid = _formKey.currentState!.validate();
 
@@ -510,31 +591,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.white,
-        elevation: 0,
-        title: const Text(
-          'Editar Perfil',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+      appBar: buildMcFormAppBar(
+        context,
+        title: 'Editar Perfil',
+        subtitle: 'Mantén tus datos y seguridad actualizados',
       ),
       body: _isLoading
           ? const Center(
-              child: CircularProgressIndicator(color: AppColors.petrolBase),
+              child: CircularProgressIndicator(color: McColors.accent),
             )
           : SafeArea(
               child: Form(
                 key: _formKey,
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -549,7 +620,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         icon: Icons.person_rounded,
                         children: [
                           _buildTextField(
+                            fieldKey: 'nombre',
                             controller: _nombreController,
+                            focusNode: _nombreFocus,
                             label: 'Nombre',
                             hint: 'Ingresa tu nombre',
                             icon: Icons.badge_outlined,
@@ -565,7 +638,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ),
                           const SizedBox(height: 16),
                           _buildTextField(
+                            fieldKey: 'apellido',
                             controller: _apellidoController,
+                            focusNode: _apellidoFocus,
                             label: 'Apellido',
                             hint: 'Ingresa tu apellido',
                             icon: Icons.badge_outlined,
@@ -583,6 +658,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           _buildDropdownTipoDocumento(enabled: false),
                           const SizedBox(height: 16),
                           _buildTextField(
+                            fieldKey: 'documento',
                             controller: _documentoController,
                             label: 'Número de Documento',
                             hint: 'Ej. 1020304050',
@@ -601,7 +677,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         icon: Icons.contact_mail_rounded,
                         children: [
                           _buildTextField(
+                            fieldKey: 'correo',
                             controller: _correoController,
+                            focusNode: _correoFocus,
                             label: 'Correo Electrónico',
                             hint: 'ejemplo@correo.com',
                             icon: Icons.email_outlined,
@@ -611,7 +689,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ),
                           const SizedBox(height: 16),
                           _buildTextField(
+                            fieldKey: 'telefono',
                             controller: _telefonoController,
+                            focusNode: _telefonoFocus,
                             label: 'Número de Teléfono',
                             hint: 'Ej. 3001234567',
                             icon: Icons.phone_outlined,
@@ -630,7 +710,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           if (_esCliente) ...[
                             const SizedBox(height: 16),
                             _buildTextField(
+                              fieldKey: 'direccion',
                               controller: _direccionController,
+                              focusNode: _direccionFocus,
                               label: 'Dirección de Residencia',
                               hint: 'Ej. Calle 45 # 12-34',
                               icon: Icons.home_outlined,
@@ -648,66 +730,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                       const SizedBox(height: 32),
 
-                      // Botón Guardar Cambios
-                      SizedBox(
-                        width: double.infinity,
-                        height: 54,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(30),
-                            gradient: const LinearGradient(
-                              colors: [AppColors.petrolBase, AppColors.petrolDark],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.petrolDark.withValues(alpha: 0.3),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: ElevatedButton(
-                            onPressed: _isSaving ? null : _guardarPerfil,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                              shadowColor: Colors.transparent,
-                              foregroundColor: AppColors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(30),
-                              ),
-                            ),
-                            child: _isSaving
-                                ? const Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          color: Colors.white,
-                                          strokeWidth: 2,
-                                        ),
-                                      ),
-                                      SizedBox(width: 12),
-                                      Text(
-                                        'Guardando...',
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ],
-                                  )
-                                : const Text(
-                                    'Guardar Cambios',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.3,
-                                    ),
-                                  ),
-                          ),
-                        ),
+                      // Botón Guardar Cambios estilo píldora landing
+                      McPillButton(
+                        label: _isSaving ? 'Guardando...' : 'Guardar Cambios',
+                        icon: Icons.check_rounded,
+                        isLoading: _isSaving,
+                        onTap: _isSaving ? null : _guardarPerfil,
                       ),
 
                       const SizedBox(height: 36),
@@ -722,155 +750,194 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Widget _buildHeaderCard(String initials) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderGray),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.petrolDark.withValues(alpha: 0.06),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        gradient: McColors.heroGradient,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: McColors.heroShadow(),
       ),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: _isUploadingPhoto ? null : _cambiarFotoPerfil,
-            child: Stack(
-              children: [
-                Container(
-                  width: 76,
-                  height: 76,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [AppColors.petrolLight, AppColors.petrolDark],
-                    ),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.petrolDark.withValues(alpha: 0.2),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -34,
+              top: -34,
+              child: Container(
+                width: 140,
+                height: 140,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      McColors.accent.withValues(alpha: 0.25),
+                      Colors.transparent,
                     ],
                   ),
-                  child: _isUploadingPhoto
-                      ? const Center(
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2.5,
-                          ),
-                        )
-                      : (_fotoPerfil != null && _fotoPerfil!.isNotEmpty)
-                          ? ClipOval(
-                              child: Image.network(
-                                _fotoPerfil!,
-                                width: 76,
-                                height: 76,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) => Center(
-                                  child: initials.isNotEmpty
-                                      ? Text(
-                                          initials.toUpperCase(),
-                                          style: const TextStyle(
-                                            fontSize: 26,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.white,
-                                          ),
-                                        )
-                                      : const Icon(Icons.person, color: Colors.white, size: 40),
-                                ),
-                              ),
-                            )
-                          : Center(
-                              child: initials.isNotEmpty
-                                  ? Text(
-                                      initials.toUpperCase(),
-                                      style: const TextStyle(
-                                        fontSize: 26,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : const Icon(Icons.person, color: Colors.white, size: 40),
-                            ),
                 ),
-                Positioned(
-                  bottom: 0,
-                  right: 0,
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: AppColors.accentOrange,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.2),
-                          blurRadius: 4,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                children: [
+                  McPressable(
+                    onTap: _isUploadingPhoto ? null : _cambiarFotoPerfil,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          width: 78,
+                          height: 78,
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [McColors.accent, McColors.petrolLight],
+                            ),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              color: McColors.bgDeep,
+                              shape: BoxShape.circle,
+                            ),
+                            child: _isUploadingPhoto
+                                ? const Center(
+                                    child: CircularProgressIndicator(
+                                      color: McColors.accent,
+                                      strokeWidth: 2.5,
+                                    ),
+                                  )
+                                : (_fotoPerfil != null &&
+                                        _fotoPerfil!.isNotEmpty)
+                                    ? ClipOval(
+                                        child: Image.network(
+                                          _fotoPerfil!,
+                                          width: 72,
+                                          height: 72,
+                                          fit: BoxFit.cover,
+                                          errorBuilder:
+                                              (context, error, stackTrace) =>
+                                                  Center(
+                                            child: initials.isNotEmpty
+                                                ? Text(
+                                                    initials.toUpperCase(),
+                                                    style: const TextStyle(
+                                                      fontSize: 25,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color: Colors.white,
+                                                    ),
+                                                  )
+                                                : const Icon(
+                                                    Icons.person,
+                                                    color: Colors.white,
+                                                    size: 38,
+                                                  ),
+                                          ),
+                                        ),
+                                      )
+                                    : Center(
+                                        child: initials.isNotEmpty
+                                            ? Text(
+                                                initials.toUpperCase(),
+                                                style: const TextStyle(
+                                                  fontSize: 25,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: Colors.white,
+                                                ),
+                                              )
+                                            : const Icon(
+                                                Icons.person,
+                                                color: Colors.white,
+                                                size: 38,
+                                              ),
+                                      ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: -2,
+                          right: -2,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: McColors.accent,
+                              shape: BoxShape.circle,
+                              border:
+                                  Border.all(color: McColors.bgDeep, width: 2.2),
+                            ),
+                            child: const Icon(
+                              Icons.camera_alt_rounded,
+                              size: 13,
+                              color: McColors.bgDeep,
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                    child: const Icon(
-                      Icons.camera_alt_rounded,
-                      size: 14,
-                      color: Colors.white,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${_nombreController.text} ${_apellidoController.text}'
+                                  .trim()
+                                  .isEmpty
+                              ? 'Mi Perfil'
+                              : '${_nombreController.text} ${_apellidoController.text}'
+                                  .trim(),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _correoController.text.isEmpty
+                              ? 'Modifica tus datos de perfil'
+                              : _correoController.text,
+                          style: TextStyle(
+                            fontSize: 12.8,
+                            color: Colors.white.withValues(alpha: 0.74),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: McColors.accent.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: McColors.accent.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Text(
+                            _rol.isEmpty ? 'USUARIO' : _rol,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.0,
+                              color: McColors.accent,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${_nombreController.text} ${_apellidoController.text}'.trim().isEmpty
-                      ? 'Mi Perfil'
-                      : '${_nombreController.text} ${_apellidoController.text}'.trim(),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _correoController.text.isEmpty ? 'Modifica tus datos de perfil' : _correoController.text,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.slateGray,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.accentOrange.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    _rol.isEmpty ? 'Usuario' : _rol,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.accentOrange,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -885,43 +952,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderGray),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.petrolDark.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: McColors.border),
+        boxShadow: McColors.softCardShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: AppColors.petrolPale,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, color: AppColors.petrolBase, size: 18),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          McFormSectionHeader(title: title, icon: icon),
           const SizedBox(height: 18),
           ...children,
         ],
@@ -930,7 +968,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Widget _buildTextField({
+    required String fieldKey,
     required TextEditingController controller,
+    FocusNode? focusNode,
     required String label,
     required String hint,
     required IconData icon,
@@ -939,6 +979,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     TextCapitalization textCapitalization = TextCapitalization.none,
     String? Function(String?)? validator,
   }) {
+    final showErr =
+        !readOnly && (_submittedOnce || _touched.contains(fieldKey));
+    final hasError =
+        showErr && validator != null && validator(controller.text) != null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -946,73 +991,70 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              label,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+              label.toUpperCase(),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+                color: hasError ? McColors.danger : McColors.petrolBase,
               ),
             ),
             if (readOnly)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade200,
+                  color: McColors.petrolTint,
                   borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: McColors.border),
                 ),
-                child: Row(
+                child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.lock_outline, size: 12, color: Colors.grey.shade600),
-                    const SizedBox(width: 3),
+                    Icon(Icons.lock_outline_rounded,
+                        size: 11, color: McColors.textSecondary),
+                    SizedBox(width: 3),
                     Text(
                       'No editable',
-                      style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: McColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
               ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 7),
         TextFormField(
           controller: controller,
+          focusNode: focusNode,
           readOnly: readOnly,
           keyboardType: keyboardType,
           textCapitalization: textCapitalization,
           validator: validator,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
+          autovalidateMode: showErr
+              ? AutovalidateMode.always
+              : AutovalidateMode.onUserInteraction,
+          onChanged: readOnly
+              ? null
+              : (_) {
+                  setState(() {
+                    _touched.add(fieldKey);
+                  });
+                },
           style: TextStyle(
-            fontSize: 15,
-            color: readOnly ? AppColors.slateGray : AppColors.textPrimary,
-            fontWeight: readOnly ? FontWeight.w500 : FontWeight.normal,
+            fontSize: 14.5,
+            color: readOnly ? McColors.textSecondary : McColors.textPrimary,
+            fontWeight: FontWeight.w600,
           ),
-          decoration: InputDecoration(
+          decoration: mcFormInputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(color: Color(0xFF9EACB2), fontSize: 14),
-            prefixIcon: Icon(icon, color: readOnly ? Colors.grey.shade400 : AppColors.slateGray, size: 20),
-            filled: true,
-            fillColor: readOnly ? const Color(0xFFECEFF1) : const Color(0xFFF7FAFA),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: readOnly ? Colors.grey.shade300 : AppColors.borderGray),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(
-                color: readOnly ? Colors.grey.shade300 : AppColors.petrolBase,
-                width: readOnly ? 1 : 1.5,
-              ),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.red.shade400),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.red.shade600, width: 1.5),
-            ),
+            prefixIcon: icon,
+            iconColor: McColors.petrolBase,
+            readOnly: readOnly,
+            isError: hasError,
           ),
         ),
       ],
@@ -1027,59 +1069,56 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text(
-              'Tipo de Documento',
+              'TIPO DE DOCUMENTO',
               style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+                color: McColors.petrolBase,
               ),
             ),
             if (!enabled)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade200,
+                  color: McColors.petrolTint,
                   borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: McColors.border),
                 ),
-                child: Row(
+                child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.lock_outline, size: 12, color: Colors.grey.shade600),
-                    const SizedBox(width: 3),
+                    Icon(Icons.lock_outline_rounded,
+                        size: 11, color: McColors.textSecondary),
+                    SizedBox(width: 3),
                     Text(
                       'No editable',
-                      style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: McColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
               ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 7),
         DropdownButtonFormField<String>(
           isExpanded: true,
-          initialValue: _tiposDocumento.any((t) => t['value'] == _tipoDocumento) ? _tipoDocumento : 'CC',
+          initialValue: _tiposDocumento.any((t) => t['value'] == _tipoDocumento)
+              ? _tipoDocumento
+              : 'CC',
           style: TextStyle(
-            fontSize: 15,
-            color: enabled ? AppColors.textPrimary : AppColors.slateGray,
-            fontWeight: enabled ? FontWeight.normal : FontWeight.w500,
+            fontSize: 14.5,
+            color: enabled ? McColors.textPrimary : McColors.textSecondary,
+            fontWeight: FontWeight.w600,
           ),
-          decoration: InputDecoration(
-            prefixIcon: Icon(Icons.assignment_ind_outlined, color: enabled ? AppColors.slateGray : Colors.grey.shade400, size: 20),
-            filled: true,
-            fillColor: enabled ? const Color(0xFFF7FAFA) : const Color(0xFFECEFF1),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: enabled ? AppColors.borderGray : Colors.grey.shade300),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(
-                color: enabled ? AppColors.petrolBase : Colors.grey.shade300,
-                width: enabled ? 1.5 : 1,
-              ),
-            ),
+          decoration: mcFormInputDecoration(
+            prefixIcon: Icons.assignment_ind_outlined,
+            iconColor: McColors.petrolBase,
+            readOnly: !enabled,
           ),
           items: _tiposDocumento.map((tipo) {
             return DropdownMenuItem<String>(
@@ -1135,7 +1174,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               const SizedBox(width: 10),
               const Expanded(
                 child: Text(
-                  'Seguridad (Opcional)',
+                  'Cambio de Contraseña',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -1171,6 +1210,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             const SizedBox(height: 14),
             _buildPasswordField(
               controller: _passwordActualController,
+              focusNode: _passwordActualFocus,
               label: 'Contraseña Actual',
               hint: 'Ingresa tu contraseña actual',
               obscureText: _obscurePasswordActual,
@@ -1178,15 +1218,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               onToggleVisibility: () {
                 setState(() => _obscurePasswordActual = !_obscurePasswordActual);
               },
-              onChanged: (_) {
-                if (_passwordActualError != null) {
-                  setState(() => _passwordActualError = null);
-                }
+              onChanged: (val) {
+                setState(() {
+                  _touched.add('passwordActual');
+                  _passwordActualError =
+                      AuthValidators.validateCurrentPassword(val);
+                });
               },
             ),
             const SizedBox(height: 14),
             _buildPasswordField(
               controller: _nuevaPasswordController,
+              focusNode: _nuevaPasswordFocus,
               label: 'Nueva Contraseña',
               hint: 'Mínimo 6 caracteres',
               obscureText: _obscureNuevaPassword,
@@ -1196,10 +1239,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               },
               onChanged: (val) {
                 setState(() {
-                  _nuevaPasswordError =
-                      val.isEmpty ? null : AuthValidators.validateNewPassword(val);
-                  if (_confirmarPasswordController.text.isNotEmpty) {
-                    _confirmarPasswordError = AuthValidators.validateConfirmPassword(
+                  _touched.add('nuevaPassword');
+                  _nuevaPasswordError = AuthValidators.validateNewPassword(val);
+                  if (_touched.contains('confirmarPassword') ||
+                      _confirmarPasswordController.text.isNotEmpty) {
+                    _confirmarPasswordError =
+                        AuthValidators.validateConfirmPassword(
                       _confirmarPasswordController.text,
                       val,
                     );
@@ -1210,6 +1255,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             const SizedBox(height: 14),
             _buildPasswordField(
               controller: _confirmarPasswordController,
+              focusNode: _confirmarPasswordFocus,
               label: 'Confirmar Nueva Contraseña',
               hint: 'Repite la contraseña',
               obscureText: _obscureConfirmarPassword,
@@ -1219,12 +1265,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               },
               onChanged: (val) {
                 setState(() {
-                  _confirmarPasswordError = val.isEmpty
-                      ? null
-                      : AuthValidators.validateConfirmPassword(
-                          val,
-                          _nuevaPasswordController.text,
-                        );
+                  _touched.add('confirmarPassword');
+                  _confirmarPasswordError =
+                      AuthValidators.validateConfirmPassword(
+                    val,
+                    _nuevaPasswordController.text,
+                  );
                 });
               },
             ),
@@ -1236,6 +1282,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Widget _buildPasswordField({
     required TextEditingController controller,
+    FocusNode? focusNode,
     required String label,
     required String hint,
     required bool obscureText,
@@ -1243,20 +1290,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     String? errorText,
     ValueChanged<String>? onChanged,
   }) {
+    final hasError = errorText != null && errorText.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+            color: hasError ? McColors.danger : AppColors.textPrimary,
           ),
         ),
         const SizedBox(height: 6),
         TextFormField(
           controller: controller,
+          focusNode: focusNode,
           obscureText: obscureText,
           onChanged: onChanged,
           style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
@@ -1264,33 +1313,43 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             hintText: hint,
             hintStyle: const TextStyle(color: Color(0xFF9EACB2), fontSize: 14),
             errorText: errorText,
-            prefixIcon: const Icon(Icons.lock_outline, color: AppColors.slateGray, size: 20),
+            prefixIcon: Icon(
+              Icons.lock_outline,
+              color: hasError ? McColors.danger : AppColors.slateGray,
+              size: 20,
+            ),
             suffixIcon: IconButton(
               icon: Icon(
                 obscureText ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                color: AppColors.slateGray,
+                color: hasError ? McColors.danger : AppColors.slateGray,
                 size: 20,
               ),
               onPressed: onToggleVisibility,
             ),
             filled: true,
-            fillColor: const Color(0xFFF7FAFA),
+            fillColor: hasError ? const Color(0xFFFFF5F6) : const Color(0xFFF7FAFA),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.borderGray),
+              borderSide: BorderSide(
+                color: hasError ? McColors.danger : AppColors.borderGray,
+                width: hasError ? 1.5 : 1,
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.petrolBase, width: 1.5),
+              borderSide: BorderSide(
+                color: hasError ? McColors.danger : AppColors.petrolBase,
+                width: 1.5,
+              ),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.red.shade400),
+              borderSide: const BorderSide(color: McColors.danger, width: 1.5),
             ),
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.red.shade600, width: 1.5),
+              borderSide: const BorderSide(color: McColors.danger, width: 2),
             ),
           ),
         ),

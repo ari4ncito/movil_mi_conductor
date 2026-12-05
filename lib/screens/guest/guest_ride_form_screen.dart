@@ -7,28 +7,27 @@ import '../../models/solicitud.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/invitado_service.dart';
 import '../../services/geocoding_service.dart';
+import '../../theme/mc_theme.dart';
 import '../../widgets/address_verification_field.dart';
+import '../../widgets/mc_ui.dart';
 import '../client/services/searching_driver_screen.dart';
 
-// ─────────────────────────────────────────────
-// Paleta unificada Mi Conductor
-// ─────────────────────────────────────────────
 class AppColors {
-  static const Color background = Color(0xFFF2F5F6);
-  static const Color petrolDark = Color(0xFF0B3B4A);
-  static const Color petrolBase = Color(0xFF12566B);
-  static const Color petrolLight = Color(0xFF1D7A94);
-  static const Color petrolPale = Color(0xFFDCE9EA);
-  static const Color slateGray = Color(0xFF5C6B73);
-  static const Color borderGray = Color(0xFFE1E7E9);
-  static const Color textPrimary = Color(0xFF16262D);
-  static const Color textSecondary = Color(0xFF6B7C80);
-  static const Color accentOrange = Color(0xFFE8821E);
-  static const Color accentOrangeDark = Color(0xFFC96A1B);
-  static const Color accentOrangeSoft = Color(0xFFFCEADA);
-  static const Color successGreen = Color(0xFF16A34A);
-  static const Color successGreenSoft = Color(0xFFDCFCE7);
-  static const Color dangerRed = Color(0xFFDC2626);
+  static const Color background = McColors.background;
+  static const Color petrolDark = McColors.bgDeep;
+  static const Color petrolBase = McColors.petrolBase;
+  static const Color petrolLight = McColors.petrolLight;
+  static const Color petrolPale = McColors.petrolPale;
+  static const Color slateGray = McColors.textSecondary;
+  static const Color borderGray = McColors.border;
+  static const Color textPrimary = McColors.textPrimary;
+  static const Color textSecondary = McColors.textSecondary;
+  static const Color accentOrange = McColors.accent;
+  static const Color accentOrangeDark = McColors.accentDeep;
+  static const Color accentOrangeSoft = McColors.accentSoft;
+  static const Color successGreen = McColors.success;
+  static const Color successGreenSoft = McColors.successSoft;
+  static const Color dangerRed = McColors.danger;
   static const Color white = Colors.white;
 }
 
@@ -61,6 +60,22 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _scrollController = ScrollController();
   AutovalidateMode _autoValidateMode = AutovalidateMode.onUserInteraction;
+  bool _submittedOnce = false;
+  final Set<String> _touched = {};
+
+  final _beneficiarioDocFocus = FocusNode();
+  final _beneficiarioNombreFocus = FocusNode();
+  final _beneficiarioTelefonoFocus = FocusNode();
+  final _beneficiarioCorreoFocus = FocusNode();
+  final _solicitanteDocFocus = FocusNode();
+  final _solicitanteNombreFocus = FocusNode();
+  final _solicitanteTelefonoFocus = FocusNode();
+  final _solicitanteCorreoFocus = FocusNode();
+  final _vehiculoMarcaFocus = FocusNode();
+  final _vehiculoModeloFocus = FocusNode();
+  final _vehiculoPlacaFocus = FocusNode();
+  final _vehiculoAnioFocus = FocusNode();
+  final _vehiculoColorFocus = FocusNode();
 
   bool _tarjetaMissing = false;
   bool _soatMissing = false;
@@ -148,6 +163,113 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
     if (widget.isForThirdParty) {
       _solicitanteDocController.addListener(_onSolicitanteDocChanged);
     }
+    _bindBlur(_beneficiarioDocFocus, 'b_doc');
+    _bindBlur(_beneficiarioNombreFocus, 'b_nombre');
+    _bindBlur(_beneficiarioTelefonoFocus, 'b_tel');
+    _bindBlur(_beneficiarioCorreoFocus, 'b_correo');
+    _bindBlur(_solicitanteDocFocus, 's_doc');
+    _bindBlur(_solicitanteNombreFocus, 's_nombre');
+    _bindBlur(_solicitanteTelefonoFocus, 's_tel');
+    _bindBlur(_solicitanteCorreoFocus, 's_correo');
+    _bindBlur(_vehiculoMarcaFocus, 'v_marca');
+    _bindBlur(_vehiculoModeloFocus, 'v_modelo');
+    _bindBlur(_vehiculoPlacaFocus, 'v_placa');
+    _bindBlur(_vehiculoAnioFocus, 'v_anio');
+    _bindBlur(_vehiculoColorFocus, 'v_color');
+  }
+
+  void _bindBlur(FocusNode node, String key) {
+    node.addListener(() {
+      if (!node.hasFocus && mounted) {
+        setState(() => _touched.add(key));
+      }
+    });
+  }
+
+  AutovalidateMode _fieldMode(String key) =>
+      (_submittedOnce || _touched.contains(key))
+          ? AutovalidateMode.always
+          : AutovalidateMode.onUserInteraction;
+
+  bool _fieldHasError(String key, String? Function() validator) {
+    if (!_submittedOnce && !_touched.contains(key)) return false;
+    return validator() != null;
+  }
+
+  String? _validateDoc(String? val) {
+    final doc = val?.trim() ?? '';
+    if (doc.isEmpty) return 'Ingresa el número de documento';
+    if (doc.length < 5 || doc.length > 15) return 'Debe tener entre 5 y 15 dígitos';
+    return null;
+  }
+
+  String? _validateNombre(String? val, {String emptyMsg = 'Ingresa el nombre completo'}) {
+    final nombre = val?.trim() ?? '';
+    if (nombre.isEmpty) return emptyMsg;
+    if (nombre.length < 3) return 'El nombre es muy corto (mín. 3 letras)';
+    if (!RegExp(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$').hasMatch(nombre)) {
+      return 'El nombre solo debe contener letras';
+    }
+    return null;
+  }
+
+  String? _validateTelefono(String? val, {String emptyMsg = 'Ingresa el número de teléfono'}) {
+    final tel = val?.trim() ?? '';
+    if (tel.isEmpty) return emptyMsg;
+    if (!RegExp(r'^3\d{9}$').hasMatch(tel)) {
+      return 'Ingresa un celular válido de 10 dígitos (ej. 3001234567)';
+    }
+    return null;
+  }
+
+  String? _validateCorreo(String? val, {String emptyMsg = 'Ingresa el correo electrónico'}) {
+    final mail = val?.trim() ?? '';
+    if (mail.isEmpty) return emptyMsg;
+    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(mail)) {
+      return 'Correo electrónico no válido';
+    }
+    return null;
+  }
+
+  String? _validateMarca(String? val) {
+    final marca = val?.trim() ?? '';
+    if (marca.isEmpty) return 'Ingresa la marca';
+    if (marca.length < 2) return 'Marca muy corta';
+    return null;
+  }
+
+  String? _validateModelo(String? val) {
+    final modelo = val?.trim() ?? '';
+    if (modelo.isEmpty) return 'Ingresa el modelo';
+    return null;
+  }
+
+  String? _validatePlaca(String? val) {
+    final placa = val?.trim() ?? '';
+    if (placa.isEmpty) return 'Ingresa la placa del vehículo';
+    final regex = RegExp(r'^[a-zA-Z]{3}[0-9]{3}$');
+    if (!regex.hasMatch(placa)) {
+      return 'Debe tener 3 letras y 3 números (ej. abc123)';
+    }
+    return null;
+  }
+
+  String? _validateAnio(String? val) {
+    final anioStr = val?.trim() ?? '';
+    if (anioStr.isEmpty) return 'Ingresa el año';
+    final anio = int.tryParse(anioStr);
+    final maxAnio = DateTime.now().year + 1;
+    if (anio == null || anio < 1970 || anio > maxAnio) {
+      return 'Año inválido (1970 - $maxAnio)';
+    }
+    return null;
+  }
+
+  String? _validateColor(String? val) {
+    final color = val?.trim() ?? '';
+    if (color.isEmpty) return 'Ingresa el color';
+    if (color.length < 3) return 'Color muy corto';
+    return null;
   }
 
   @override
@@ -155,6 +277,20 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
     _beneficiarioDebounce?.cancel();
     _solicitanteDebounce?.cancel();
     _scrollController.dispose();
+
+    _beneficiarioDocFocus.dispose();
+    _beneficiarioNombreFocus.dispose();
+    _beneficiarioTelefonoFocus.dispose();
+    _beneficiarioCorreoFocus.dispose();
+    _solicitanteDocFocus.dispose();
+    _solicitanteNombreFocus.dispose();
+    _solicitanteTelefonoFocus.dispose();
+    _solicitanteCorreoFocus.dispose();
+    _vehiculoMarcaFocus.dispose();
+    _vehiculoModeloFocus.dispose();
+    _vehiculoPlacaFocus.dispose();
+    _vehiculoAnioFocus.dispose();
+    _vehiculoColorFocus.dispose();
 
     _beneficiarioDocController.dispose();
     _beneficiarioNombreController.dispose();
@@ -656,7 +792,8 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
   // ─────────────────────────────────────────────
   Future<void> _submitRequest() async {
     setState(() {
-      _autoValidateMode = AutovalidateMode.onUserInteraction;
+      _submittedOnce = true;
+      _autoValidateMode = AutovalidateMode.always;
     });
 
     final formValid = _formKey.currentState!.validate();
@@ -805,112 +942,32 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
     required IconData icon,
     Color iconColor = AppColors.petrolBase,
     Widget? suffix,
+    bool isError = false,
   }) {
-    return InputDecoration(
+    return mcFormInputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(
-        color: AppColors.textSecondary,
-        fontSize: 13,
-      ),
-      errorStyle: const TextStyle(
-        color: AppColors.dangerRed,
-        fontSize: 11.5,
-        fontWeight: FontWeight.w600,
-      ),
-      prefixIcon: Icon(icon, color: iconColor, size: 20),
+      prefixIcon: icon,
+      iconColor: iconColor,
       suffixIcon: suffix,
-      filled: true,
-      fillColor: AppColors.background,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.borderGray),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.borderGray),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.petrolBase, width: 2),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.dangerRed, width: 1.5),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.dangerRed, width: 2),
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      isError: isError,
     );
   }
 
   InputDecoration _dropdownDecoration({
     required String label,
   }) {
-    return InputDecoration(
+    return mcFormInputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(
-        color: AppColors.textSecondary,
-        fontSize: 13,
-      ),
-      errorStyle: const TextStyle(
-        color: AppColors.dangerRed,
-        fontSize: 10,
-        fontWeight: FontWeight.w600,
-      ),
-      filled: true,
-      fillColor: AppColors.background,
+    ).copyWith(
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.borderGray),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.borderGray),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.petrolBase, width: 2),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.dangerRed, width: 1.5),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.dangerRed, width: 2),
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
     );
   }
 
   Widget _sectionLabel(String text, IconData icon) {
-    return Row(
-      children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: AppColors.petrolPale,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, size: 18, color: AppColors.petrolBase),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: AppColors.petrolBase,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.1,
-            ),
-          ),
-        ),
-      ],
+    return McFormSectionHeader(
+      title: text,
+      icon: icon,
     );
   }
 
@@ -1161,12 +1218,15 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                             if (docKey == 'tarjeta') {
                               _tarjetaBytes = null;
                               _tarjetaUrl = null;
+                              _tarjetaMissing = true;
                             } else if (docKey == 'soat') {
                               _soatBytes = null;
                               _soatUrl = null;
+                              _soatMissing = true;
                             } else if (docKey == 'tecno') {
                               _tecnoBytes = null;
                               _tecnoUrl = null;
+                              _tecnoMissing = true;
                             }
                           });
                         },
@@ -1213,107 +1273,105 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.petrolDark),
-          tooltip: 'Regresar',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          modeTitle,
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
-            color: AppColors.petrolDark,
-          ),
-        ),
-        centerTitle: true,
+      appBar: buildMcFormAppBar(
+        context,
+        title: modeTitle,
+        subtitle: 'Solicitud rápida sin iniciar sesión',
       ),
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
           controller: _scrollController,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           child: Form(
             key: _formKey,
             autovalidateMode: _autoValidateMode,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ---------------------------------------------
-                // HERO BANNER (ESTILO CLIENT HOME)
-                // ---------------------------------------------
+                // HERO BANNER ESTILO LANDING
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(24),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        AppColors.petrolDark,
-                        AppColors.petrolBase,
-                        AppColors.petrolLight,
-                      ],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.petrolDark.withOpacity(0.3),
-                        blurRadius: 18,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
+                    gradient: McColors.heroGradient,
+                    boxShadow: McColors.heroShadow(),
                   ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: Colors.white.withOpacity(0.25),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          right: -30,
+                          top: -30,
+                          child: Container(
+                            width: 130,
+                            height: 130,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                colors: [
+                                  McColors.accent.withValues(alpha: 0.26),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                        child: Icon(
-                          widget.isForThirdParty
-                              ? Icons.people_alt_rounded
-                              : Icons.person_rounded,
-                          color: AppColors.accentOrange,
-                          size: 26,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              modeTitle,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
+                        Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 50,
+                                height: 50,
+                                decoration: BoxDecoration(
+                                  color: McColors.accent,
+                                  borderRadius: BorderRadius.circular(15),
+                                  boxShadow: McColors.accentShadow(),
+                                ),
+                                child: Icon(
+                                  widget.isForThirdParty
+                                      ? Icons.people_alt_rounded
+                                      : Icons.person_rounded,
+                                  color: McColors.bgDeep,
+                                  size: 26,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              modeSubtitle,
-                              style: TextStyle(
-                                color: Colors.white.withOpacity(0.8),
-                                fontSize: 12,
-                                height: 1.3,
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const McEyebrow(text: 'Acceso invitado'),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      modeTitle,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      modeSubtitle,
+                                      style: TextStyle(
+                                        color:
+                                            Colors.white.withValues(alpha: 0.78),
+                                        fontSize: 12,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
 
@@ -1389,6 +1447,9 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                           Expanded(
                             child: TextFormField(
                               controller: _beneficiarioDocController,
+                              focusNode: _beneficiarioDocFocus,
+                              autovalidateMode: _fieldMode('b_doc'),
+                              onChanged: (_) => setState(() => _touched.add('b_doc')),
                               keyboardType: TextInputType.text,
                               inputFormatters: [
                                 FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
@@ -1398,6 +1459,7 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                               decoration: _inputDecoration(
                                 label: 'Número de Documento',
                                 icon: Icons.numbers_rounded,
+                                isError: _fieldHasError('b_doc', () => _validateDoc(_beneficiarioDocController.text)),
                                 suffix: _beneficiarioChecking
                                     ? const SizedBox(
                                         width: 16,
@@ -1411,16 +1473,7 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                                       )
                                     : null,
                               ),
-                              validator: (val) {
-                                final doc = val?.trim() ?? '';
-                                if (doc.isEmpty) {
-                                  return 'Ingresa el número de documento';
-                                }
-                                if (doc.length < 5 || doc.length > 15) {
-                                  return 'Debe tener entre 5 y 15 dígitos';
-                                }
-                                return null;
-                              },
+                              validator: _validateDoc,
                             ),
                           ),
                         ],
@@ -1438,25 +1491,17 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                       // Nombre Completo
                       TextFormField(
                         controller: _beneficiarioNombreController,
+                        focusNode: _beneficiarioNombreFocus,
+                        autovalidateMode: _fieldMode('b_nombre'),
+                        onChanged: (_) => setState(() => _touched.add('b_nombre')),
                         style: const TextStyle(color: AppColors.textPrimary),
                         decoration: _inputDecoration(
                           label: 'Nombre Completo',
                           icon: Icons.person_outline_rounded,
                           iconColor: AppColors.accentOrange,
+                          isError: _fieldHasError('b_nombre', () => _validateNombre(_beneficiarioNombreController.text)),
                         ),
-                        validator: (val) {
-                          final nombre = val?.trim() ?? '';
-                          if (nombre.isEmpty) {
-                            return 'Ingresa el nombre completo';
-                          }
-                          if (nombre.length < 3) {
-                            return 'El nombre es muy corto (mín. 3 letras)';
-                          }
-                          if (!RegExp(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$').hasMatch(nombre)) {
-                            return 'El nombre solo debe contener letras';
-                          }
-                          return null;
-                        },
+                        validator: _validateNombre,
                       ),
 
                       const SizedBox(height: 14),
@@ -1464,6 +1509,9 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                       // Teléfono
                       TextFormField(
                         controller: _beneficiarioTelefonoController,
+                        focusNode: _beneficiarioTelefonoFocus,
+                        autovalidateMode: _fieldMode('b_tel'),
+                        onChanged: (_) => setState(() => _touched.add('b_tel')),
                         keyboardType: TextInputType.phone,
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
@@ -1474,17 +1522,9 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                           label: 'Número de Teléfono (Celular)',
                           icon: Icons.phone_outlined,
                           iconColor: AppColors.accentOrange,
+                          isError: _fieldHasError('b_tel', () => _validateTelefono(_beneficiarioTelefonoController.text)),
                         ),
-                        validator: (val) {
-                          final tel = val?.trim() ?? '';
-                          if (tel.isEmpty) {
-                            return 'Ingresa el número de teléfono';
-                          }
-                          if (!RegExp(r'^3\d{9}$').hasMatch(tel)) {
-                            return 'Ingresa un celular válido de 10 dígitos (ej. 3001234567)';
-                          }
-                          return null;
-                        },
+                        validator: _validateTelefono,
                       ),
 
                       const SizedBox(height: 14),
@@ -1492,24 +1532,18 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                       // Correo Electrónico
                       TextFormField(
                         controller: _beneficiarioCorreoController,
+                        focusNode: _beneficiarioCorreoFocus,
+                        autovalidateMode: _fieldMode('b_correo'),
+                        onChanged: (_) => setState(() => _touched.add('b_correo')),
                         keyboardType: TextInputType.emailAddress,
                         style: const TextStyle(color: AppColors.textPrimary),
                         decoration: _inputDecoration(
                           label: 'Correo Electrónico',
                           icon: Icons.email_outlined,
                           iconColor: AppColors.accentOrange,
+                          isError: _fieldHasError('b_correo', () => _validateCorreo(_beneficiarioCorreoController.text)),
                         ),
-                        validator: (val) {
-                          final mail = val?.trim() ?? '';
-                          if (mail.isEmpty) {
-                            return 'Ingresa el correo electrónico';
-                          }
-                          if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
-                              .hasMatch(mail)) {
-                            return 'Correo electrónico no válido';
-                          }
-                          return null;
-                        },
+                        validator: _validateCorreo,
                       ),
 
                       // =============================================
@@ -1561,6 +1595,9 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                             Expanded(
                               child: TextFormField(
                                 controller: _solicitanteDocController,
+                                focusNode: _solicitanteDocFocus,
+                                autovalidateMode: _fieldMode('s_doc'),
+                                onChanged: (_) => setState(() => _touched.add('s_doc')),
                                 keyboardType: TextInputType.text,
                                 inputFormatters: [
                                   FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
@@ -1570,6 +1607,7 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                                 decoration: _inputDecoration(
                                   label: 'Número de Documento',
                                   icon: Icons.numbers_rounded,
+                                  isError: _fieldHasError('s_doc', () => _validateDoc(_solicitanteDocController.text)),
                                   suffix: _solicitanteChecking
                                       ? const SizedBox(
                                           width: 16,
@@ -1583,16 +1621,7 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                                         )
                                       : null,
                                 ),
-                                validator: (val) {
-                                  final doc = val?.trim() ?? '';
-                                  if (doc.isEmpty) {
-                                    return 'Ingresa el número de documento';
-                                  }
-                                  if (doc.length < 5 || doc.length > 15) {
-                                    return 'Debe tener entre 5 y 15 dígitos';
-                                  }
-                                  return null;
-                                },
+                                validator: _validateDoc,
                               ),
                             ),
                           ],
@@ -1608,31 +1637,26 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
 
                         TextFormField(
                           controller: _solicitanteNombreController,
+                          focusNode: _solicitanteNombreFocus,
+                          autovalidateMode: _fieldMode('s_nombre'),
+                          onChanged: (_) => setState(() => _touched.add('s_nombre')),
                           style: const TextStyle(color: AppColors.textPrimary),
                           decoration: _inputDecoration(
                             label: 'Nombre Completo del Solicitante',
                             icon: Icons.person_outline_rounded,
                             iconColor: AppColors.accentOrange,
+                            isError: _fieldHasError('s_nombre', () => _validateNombre(_solicitanteNombreController.text, emptyMsg: 'Ingresa el nombre del solicitante')),
                           ),
-                          validator: (val) {
-                            final nombre = val?.trim() ?? '';
-                            if (nombre.isEmpty) {
-                              return 'Ingresa el nombre del solicitante';
-                            }
-                            if (nombre.length < 3) {
-                              return 'El nombre es muy corto (mín. 3 letras)';
-                            }
-                            if (!RegExp(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$').hasMatch(nombre)) {
-                              return 'El nombre solo debe contener letras';
-                            }
-                            return null;
-                          },
+                          validator: (val) => _validateNombre(val, emptyMsg: 'Ingresa el nombre del solicitante'),
                         ),
 
                         const SizedBox(height: 14),
 
                         TextFormField(
                           controller: _solicitanteTelefonoController,
+                          focusNode: _solicitanteTelefonoFocus,
+                          autovalidateMode: _fieldMode('s_tel'),
+                          onChanged: (_) => setState(() => _touched.add('s_tel')),
                           keyboardType: TextInputType.phone,
                           inputFormatters: [
                             FilteringTextInputFormatter.digitsOnly,
@@ -1643,41 +1667,27 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                             label: 'Teléfono del Solicitante (Celular)',
                             icon: Icons.phone_outlined,
                             iconColor: AppColors.accentOrange,
+                            isError: _fieldHasError('s_tel', () => _validateTelefono(_solicitanteTelefonoController.text, emptyMsg: 'Ingresa el teléfono del solicitante')),
                           ),
-                          validator: (val) {
-                            final tel = val?.trim() ?? '';
-                            if (tel.isEmpty) {
-                              return 'Ingresa el teléfono del solicitante';
-                            }
-                            if (!RegExp(r'^3\d{9}$').hasMatch(tel)) {
-                              return 'Ingresa un celular válido de 10 dígitos (ej. 3001234567)';
-                            }
-                            return null;
-                          },
+                          validator: (val) => _validateTelefono(val, emptyMsg: 'Ingresa el teléfono del solicitante'),
                         ),
 
                         const SizedBox(height: 14),
 
                         TextFormField(
                           controller: _solicitanteCorreoController,
+                          focusNode: _solicitanteCorreoFocus,
+                          autovalidateMode: _fieldMode('s_correo'),
+                          onChanged: (_) => setState(() => _touched.add('s_correo')),
                           keyboardType: TextInputType.emailAddress,
                           style: const TextStyle(color: AppColors.textPrimary),
                           decoration: _inputDecoration(
                             label: 'Correo del Solicitante',
                             icon: Icons.email_outlined,
                             iconColor: AppColors.accentOrange,
+                            isError: _fieldHasError('s_correo', () => _validateCorreo(_solicitanteCorreoController.text, emptyMsg: 'Ingresa el correo del solicitante')),
                           ),
-                          validator: (val) {
-                            final mail = val?.trim() ?? '';
-                            if (mail.isEmpty) {
-                              return 'Ingresa el correo del solicitante';
-                            }
-                            if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
-                                .hasMatch(mail)) {
-                              return 'Correo no válido';
-                            }
-                            return null;
-                          },
+                          validator: (val) => _validateCorreo(val, emptyMsg: 'Ingresa el correo del solicitante'),
                         ),
                       ],
 
@@ -1700,8 +1710,9 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                         hint: 'Ej: Cl. 10 # 43E-15, Poblado',
                         icon: Icons.my_location_rounded,
                         iconColor: AppColors.slateGray,
+                        forceValidate: _submittedOnce,
                         onResultChanged: (res) {
-                          _origenGeocoding = res;
+                          setState(() => _origenGeocoding = res);
                         },
                       ),
 
@@ -1713,13 +1724,15 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                         hint: 'Ej: Cra. 43A # 1-50, Envigado',
                         icon: Icons.location_on_rounded,
                         iconColor: AppColors.accentOrange,
+                        forceValidate: _submittedOnce,
                         onResultChanged: (res) {
-                          _destinoGeocoding = res;
+                          setState(() => _destinoGeocoding = res);
                         },
                         validator: (val) {
                           final dest = val?.trim() ?? '';
-                          if (dest.toLowerCase() ==
-                              _origenController.text.trim().toLowerCase()) {
+                          if (dest.isNotEmpty &&
+                              dest.toLowerCase() ==
+                                  _origenController.text.trim().toLowerCase()) {
                             return 'El destino no puede ser igual al origen';
                           }
                           return null;
@@ -1873,37 +1886,37 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                       ],
 
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: TextFormField(
                               controller: _vehiculoMarcaController,
+                              focusNode: _vehiculoMarcaFocus,
+                              autovalidateMode: _fieldMode('v_marca'),
+                              onChanged: (_) => setState(() => _touched.add('v_marca')),
                               style: const TextStyle(color: AppColors.textPrimary),
                               decoration: _inputDecoration(
                                 label: 'Marca (ej: Mazda)',
                                 icon: Icons.car_rental_rounded,
+                                isError: _fieldHasError('v_marca', () => _validateMarca(_vehiculoMarcaController.text)),
                               ),
-                              validator: (val) {
-                                final marca = val?.trim() ?? '';
-                                if (marca.isEmpty) return 'Ingresa la marca';
-                                if (marca.length < 2) return 'Marca muy corta';
-                                return null;
-                              },
+                              validator: _validateMarca,
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: TextFormField(
                               controller: _vehiculoModeloController,
+                              focusNode: _vehiculoModeloFocus,
+                              autovalidateMode: _fieldMode('v_modelo'),
+                              onChanged: (_) => setState(() => _touched.add('v_modelo')),
                               style: const TextStyle(color: AppColors.textPrimary),
                               decoration: _inputDecoration(
                                 label: 'Modelo (ej: 3 Touring)',
                                 icon: Icons.model_training_rounded,
+                                isError: _fieldHasError('v_modelo', () => _validateModelo(_vehiculoModeloController.text)),
                               ),
-                              validator: (val) {
-                                final modelo = val?.trim() ?? '';
-                                if (modelo.isEmpty) return 'Ingresa el modelo';
-                                return null;
-                              },
+                              validator: _validateModelo,
                             ),
                           ),
                         ],
@@ -1912,10 +1925,14 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                       const SizedBox(height: 14),
 
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: TextFormField(
                               controller: _vehiculoPlacaController,
+                              focusNode: _vehiculoPlacaFocus,
+                              autovalidateMode: _fieldMode('v_placa'),
+                              onChanged: (_) => setState(() => _touched.add('v_placa')),
                               textCapitalization: TextCapitalization.characters,
                               inputFormatters: [
                                 FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
@@ -1929,22 +1946,18 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                               decoration: _inputDecoration(
                                 label: 'Placa (ej: abc123)',
                                 icon: Icons.credit_card_rounded,
+                                isError: _fieldHasError('v_placa', () => _validatePlaca(_vehiculoPlacaController.text)),
                               ),
-                              validator: (val) {
-                                final placa = val?.trim() ?? '';
-                                if (placa.isEmpty) return 'Ingresa la placa del vehículo';
-                                final regex = RegExp(r'^[a-zA-Z]{3}[0-9]{3}$');
-                                if (!regex.hasMatch(placa)) {
-                                  return 'Debe tener 3 letras y 3 números (ej. abc123)';
-                                }
-                                return null;
-                              },
+                              validator: _validatePlaca,
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: TextFormField(
                               controller: _vehiculoAnioController,
+                              focusNode: _vehiculoAnioFocus,
+                              autovalidateMode: _fieldMode('v_anio'),
+                              onChanged: (_) => setState(() => _touched.add('v_anio')),
                               keyboardType: TextInputType.number,
                               inputFormatters: [
                                 FilteringTextInputFormatter.digitsOnly,
@@ -1954,17 +1967,9 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
                               decoration: _inputDecoration(
                                 label: 'Año (ej: 2022)',
                                 icon: Icons.calendar_today_rounded,
+                                isError: _fieldHasError('v_anio', () => _validateAnio(_vehiculoAnioController.text)),
                               ),
-                              validator: (val) {
-                                final anioStr = val?.trim() ?? '';
-                                if (anioStr.isEmpty) return 'Ingresa el año';
-                                final anio = int.tryParse(anioStr);
-                                final maxAnio = DateTime.now().year + 1;
-                                if (anio == null || anio < 1970 || anio > maxAnio) {
-                                  return 'Año inválido (1970 - $maxAnio)';
-                                }
-                                return null;
-                              },
+                              validator: _validateAnio,
                             ),
                           ),
                         ],
@@ -1974,17 +1979,16 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
 
                       TextFormField(
                         controller: _vehiculoColorController,
+                        focusNode: _vehiculoColorFocus,
+                        autovalidateMode: _fieldMode('v_color'),
+                        onChanged: (_) => setState(() => _touched.add('v_color')),
                         style: const TextStyle(color: AppColors.textPrimary),
                         decoration: _inputDecoration(
                           label: 'Color (ej: Gris Grafito)',
                           icon: Icons.palette_outlined,
+                          isError: _fieldHasError('v_color', () => _validateColor(_vehiculoColorController.text)),
                         ),
-                        validator: (val) {
-                          final color = val?.trim() ?? '';
-                          if (color.isEmpty) return 'Ingresa el color';
-                          if (color.length < 3) return 'Color muy corto';
-                          return null;
-                        },
+                        validator: _validateColor,
                       ),
 
                       // =============================================
@@ -2042,75 +2046,17 @@ class _GuestRideFormScreenState extends State<GuestRideFormScreen> {
 
                       const SizedBox(height: 28),
 
-                      // Botón Enviar Solicitud
-                      SizedBox(
-                        width: double.infinity,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(30),
-                            gradient: const LinearGradient(
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                              colors: [
-                                AppColors.accentOrange,
-                                AppColors.accentOrangeDark,
-                              ],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.accentOrange.withOpacity(0.35),
-                                blurRadius: 16,
-                                offset: const Offset(0, 8),
-                              ),
-                            ],
-                          ),
-                          child: ElevatedButton(
-                            onPressed: (_isSubmitting ||
-                                    _tarjetaUploading ||
-                                    _soatUploading ||
-                                    _tecnoUploading)
-                                ? null
-                                : _submitRequest,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                              shadowColor: Colors.transparent,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 18),
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(30),
-                              ),
-                            ),
-                            child: _isSubmitting
-                                ? const SizedBox(
-                                    height: 22,
-                                    width: 22,
-                                    child: CircularProgressIndicator(
-                                      color: Colors.white,
-                                      strokeWidth: 2.2,
-                                    ),
-                                  )
-                                : const Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        Icons.check_circle_outline_rounded,
-                                        size: 22,
-                                        color: Colors.white,
-                                      ),
-                                      SizedBox(width: 10),
-                                      Text(
-                                        'Confirmar y Enviar Solicitud',
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                          letterSpacing: 0.3,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                          ),
-                        ),
+                      // Botón Enviar Solicitud estilo píldora landing
+                      McPillButton(
+                        label: 'Confirmar y Enviar Solicitud',
+                        icon: Icons.north_east_rounded,
+                        isLoading: _isSubmitting,
+                        onTap: (_isSubmitting ||
+                                _tarjetaUploading ||
+                                _soatUploading ||
+                                _tecnoUploading)
+                            ? null
+                            : _submitRequest,
                       ),
                     ],
                   ),
