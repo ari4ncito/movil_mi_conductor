@@ -13,21 +13,19 @@ import '../../services/auth_service.dart';
 import '../../services/usuario_service.dart';
 import '../../services/cliente_service.dart';
 import '../../services/conductor_service.dart';
+import '../../theme/mc_theme.dart';
+import '../../widgets/mc_ui.dart';
 
-// ─────────────────────────────────────────────
-// Paleta de la app: azul petróleo, escalas de azul oscuro,
-// grises y un acento en naranja.
-// ─────────────────────────────────────────────
 class AppColors {
-  static const Color background = Color(0xFFF2F5F6); // gris muy claro azulado
-  static const Color petrolDark = Color(0xFF0B3B4A); // azul petróleo oscuro
-  static const Color petrolBase = Color(0xFF12566B); // azul petróleo base
-  static const Color petrolLight = Color(0xFF1D7A94); // azul petróleo claro
-  static const Color petrolPale = Color(0xFFE7F0F2);
-  static const Color slateGray = Color(0xFF5C6B73); // gris azulado (texto secundario)
-  static const Color borderGray = Color(0xFFE1E7E9); // gris claro (divisores)
-  static const Color textPrimary = Color(0xFF16262D); // casi negro azulado
-  static const Color accentOrange = Color(0xFFE8821E); // naranja de acento
+  static const Color background = McColors.background;
+  static const Color petrolDark = McColors.bgDeep;
+  static const Color petrolBase = McColors.petrolBase;
+  static const Color petrolLight = McColors.petrolLight;
+  static const Color petrolPale = McColors.petrolPale;
+  static const Color slateGray = McColors.textSecondary;
+  static const Color borderGray = McColors.border;
+  static const Color textPrimary = McColors.textPrimary;
+  static const Color accentOrange = McColors.accent;
   static const Color white = Colors.white;
 }
 
@@ -530,129 +528,250 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 12),
-                // Tarjeta de información del usuario
+                // Tarjeta hero de información del usuario (estilo landing)
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
                   decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF0F3D44).withOpacity(0.04),
-                        blurRadius: 18,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    gradient: McColors.heroGradient,
+                    borderRadius: BorderRadius.circular(26),
+                    boxShadow: McColors.heroShadow(),
                   ),
-                  child: _loading
-                      ? const Center(
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(vertical: 24),
-                            child: CircularProgressIndicator(color: AppColors.petrolBase),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(26),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Positioned(
+                          right: -40,
+                          top: -40,
+                          child: Container(
+                            width: 150,
+                            height: 150,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                colors: [
+                                  McColors.accent.withValues(alpha: 0.26),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
                           ),
-                        )
-                      : ValueListenableBuilder<ClientProfile>(
-                          valueListenable: ClientProfileService.instance.profileNotifier,
-                          builder: (context, profileState, _) {
-                            final currentFoto = _foto.isNotEmpty
-                                ? _foto
-                                : (profileState.fotoUrl ?? '');
-                            final localBytes = profileState.localImageBytes;
-                            final ImageProvider? avatarImage = currentFoto.isNotEmpty
-                                ? NetworkImage(currentFoto)
-                                : (localBytes != null ? MemoryImage(localBytes) : null);
-
-                            return Column(
-                              children: [
-                                GestureDetector(
-                                  onTap: () {
-                                    if (avatarImage != null) {
-                                      _mostrarDialogoFotoAmpliada(currentFoto, localBytes);
-                                    }
-                                  },
-                                  child: Container(
-                                    width: 88,
-                                    height: 88,
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [Color(0xFF1B5A63), Color(0xFF0B3B4A)],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
+                        ),
+                        SizedBox(
+                          width: double.infinity,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 28,
+                            ),
+                            child: _loading
+                                ? const Center(
+                                    child: Padding(
+                                      padding:
+                                          EdgeInsets.symmetric(vertical: 24),
+                                      child: CircularProgressIndicator(
+                                        color: McColors.accent,
                                       ),
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: const Color(0xFF0F3D44).withOpacity(0.25),
-                                          blurRadius: 16,
-                                          offset: const Offset(0, 6),
+                                    ),
+                                  )
+                                : ValueListenableBuilder<ClientProfile>(
+                                    valueListenable: ClientProfileService
+                                        .instance.profileNotifier,
+                                    builder: (context, profileState, _) {
+                                      final currentFoto = _foto.isNotEmpty
+                                          ? _foto
+                                          : (profileState.fotoUrl ?? '');
+                                      final localBytes =
+                                          profileState.localImageBytes;
+                                      final ImageProvider? avatarImage =
+                                          currentFoto.isNotEmpty
+                                              ? NetworkImage(currentFoto)
+                                              : (localBytes != null
+                                                  ? MemoryImage(localBytes)
+                                                  : null);
+
+                                      return Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.center,
+                                        children: [
+                                        Stack(
+                                          clipBehavior: Clip.none,
+                                          children: [
+                                            GestureDetector(
+                                              onTap: () {
+                                                if (avatarImage != null) {
+                                                  _mostrarDialogoFotoAmpliada(
+                                                    currentFoto,
+                                                    localBytes,
+                                                  );
+                                                } else {
+                                                  _mostrarOpcionesFoto();
+                                                }
+                                              },
+                                              child: Container(
+                                                width: 94,
+                                                height: 94,
+                                                padding:
+                                                    const EdgeInsets.all(3),
+                                                decoration: BoxDecoration(
+                                                  gradient:
+                                                      const LinearGradient(
+                                                    colors: [
+                                                      McColors.accent,
+                                                      McColors.petrolLight,
+                                                    ],
+                                                    begin: Alignment.topLeft,
+                                                    end: Alignment.bottomRight,
+                                                  ),
+                                                  shape: BoxShape.circle,
+                                                  boxShadow: [
+                                                    BoxShadow(
+                                                      color: McColors.accent
+                                                          .withValues(
+                                                              alpha: 0.28),
+                                                      blurRadius: 16,
+                                                      offset:
+                                                          const Offset(0, 6),
+                                                    ),
+                                                  ],
+                                                ),
+                                                child: Container(
+                                                  decoration: BoxDecoration(
+                                                    color: McColors.bgDeep,
+                                                    shape: BoxShape.circle,
+                                                    image: avatarImage != null
+                                                        ? DecorationImage(
+                                                            image: avatarImage,
+                                                            fit: BoxFit.cover,
+                                                          )
+                                                        : null,
+                                                  ),
+                                                  child: avatarImage == null
+                                                      ? Center(
+                                                          child: _initials
+                                                                  .isNotEmpty
+                                                              ? Text(
+                                                                  _initials,
+                                                                  style:
+                                                                      const TextStyle(
+                                                                    fontSize:
+                                                                        30,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w800,
+                                                                    color: Colors
+                                                                        .white,
+                                                                  ),
+                                                                )
+                                                              : const Icon(
+                                                                  Icons.person,
+                                                                  color: Colors
+                                                                      .white,
+                                                                  size: 42,
+                                                                ),
+                                                        )
+                                                      : null,
+                                                ),
+                                              ),
+                                            ),
+                                            Positioned(
+                                              right: -2,
+                                              bottom: -2,
+                                              child: McPressable(
+                                                onTap: _uploadingPhoto
+                                                    ? null
+                                                    : _mostrarOpcionesFoto,
+                                                child: Container(
+                                                  width: 32,
+                                                  height: 32,
+                                                  decoration: BoxDecoration(
+                                                    color: McColors.accent,
+                                                    shape: BoxShape.circle,
+                                                    border: Border.all(
+                                                      color: McColors.bgDeep,
+                                                      width: 2.5,
+                                                    ),
+                                                  ),
+                                                  child: _uploadingPhoto
+                                                      ? const Padding(
+                                                          padding:
+                                                              EdgeInsets.all(6),
+                                                          child:
+                                                              CircularProgressIndicator(
+                                                            strokeWidth: 2,
+                                                            color:
+                                                                McColors.bgDeep,
+                                                          ),
+                                                        )
+                                                      : const Icon(
+                                                          Icons
+                                                              .camera_alt_rounded,
+                                                          size: 15,
+                                                          color:
+                                                              McColors.bgDeep,
+                                                        ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 16),
+                                        Text(
+                                          _nombreCompleto,
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            fontSize: 21,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: McColors.success
+                                                .withValues(alpha: 0.16),
+                                            borderRadius:
+                                                BorderRadius.circular(20),
+                                            border: Border.all(
+                                              color: McColors.success
+                                                  .withValues(alpha: 0.4),
+                                            ),
+                                          ),
+                                          child: const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.verified_rounded,
+                                                size: 14,
+                                                color: Color(0xFF34D399),
+                                              ),
+                                              SizedBox(width: 6),
+                                              Text(
+                                                'Cliente Verificado',
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF34D399),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ],
-                                      image: avatarImage != null
-                                          ? DecorationImage(
-                                              image: avatarImage,
-                                              fit: BoxFit.cover,
-                                            )
-                                          : null,
-                                    ),
-                                    child: avatarImage == null
-                                        ? Center(
-                                            child: _initials.isNotEmpty
-                                                ? Text(
-                                                    _initials,
-                                                    style: const TextStyle(
-                                                      fontSize: 30,
-                                                      fontWeight: FontWeight.bold,
-                                                      color: AppColors.white,
-                                                    ),
-                                                  )
-                                                : const Icon(
-                                                    Icons.person,
-                                                    color: AppColors.white,
-                                                    size: 44,
-                                                  ),
-                                          )
-                                        : null,
-                                  ),
+                                    );
+                                  },
                                 ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  _nombreCompleto,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 21,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF10B981).withOpacity(0.12),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.verified_rounded, size: 14, color: Color(0xFF059669)),
-                                      SizedBox(width: 5),
-                                      Text(
-                                        'Cliente Verificado',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFF059669),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
+                          ),
                         ),
+                      ],
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 20),
                 // Opciones del perfil

@@ -74,6 +74,20 @@ flutter:
     - assets/images/logo.png
     - assets/images/logo_mi_conductor.jpg
 
+  fonts:
+    - family: Arial
+      fonts:
+        - asset: assets/fonts/arial.ttf
+          weight: 400
+        - asset: assets/fonts/ariali.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/arialbd.ttf
+          weight: 700
+        - asset: assets/fonts/arialbi.ttf
+          weight: 700
+          style: italic
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

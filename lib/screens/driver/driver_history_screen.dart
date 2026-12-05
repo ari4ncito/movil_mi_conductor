@@ -4,22 +4,20 @@ import '../../services/auth_service.dart';
 import '../../services/conductor_service.dart';
 import '../../services/http_client.dart';
 import '../../services/solicitud_service.dart';
-
-// ============================================================
-// PALETA DE COLORES — Misma paleta del proyecto (Cliente)
-// ============================================================
+import '../../theme/mc_theme.dart';
+import '../../widgets/mc_ui.dart';
 
 class AppColors {
-  static const Color petrol = Color(0xFF0F3D44);
-  static const Color petrolDark = Color(0xFF0A2A30);
-  static const Color petrolLight = Color(0xFF1B5A63);
-  static const Color slate = Color(0xFF334A52);
-  static const Color background = Color(0xFFF2F5F6);
+  static const Color petrol = McColors.petrolBase;
+  static const Color petrolDark = McColors.bgDeep;
+  static const Color petrolLight = McColors.petrolLight;
+  static const Color slate = McColors.textSecondary;
+  static const Color background = McColors.background;
   static const Color cardBackground = Colors.white;
-  static const Color border = Color(0xFFDDE4E6);
-  static const Color textPrimary = Color(0xFF1C2B2F);
-  static const Color textSecondary = Color(0xFF6B7C80);
-  static const Color accent = Color(0xFFE8862E);
+  static const Color border = McColors.border;
+  static const Color textPrimary = McColors.textPrimary;
+  static const Color textSecondary = McColors.textSecondary;
+  static const Color accent = McColors.accent;
 }
 
 class DriverHistoryScreen extends StatefulWidget {
@@ -42,6 +40,23 @@ class _DriverHistoryScreenState extends State<DriverHistoryScreen> {
   List<Solicitud> _solicitudes = const [];
   bool _isLoading = true;
   String? _error;
+  String _selectedFilter = 'TODOS';
+
+  List<Solicitud> get _filteredSolicitudes {
+    if (_selectedFilter == 'TODOS') return _solicitudes;
+    return _solicitudes.where((s) {
+      final est = (s.estado ?? '').toUpperCase();
+      if (_selectedFilter == 'COMPLETADOS') {
+        return est.contains('COMPLET') || est.contains('FINALIZ');
+      }
+      if (_selectedFilter == 'CANCELADOS') {
+        return est.contains('CANCEL');
+      }
+      return !est.contains('COMPLET') &&
+          !est.contains('FINALIZ') &&
+          !est.contains('CANCEL');
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -98,103 +113,168 @@ class _DriverHistoryScreenState extends State<DriverHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F8),
+      backgroundColor: McColors.background,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 24),
-              const Text(
-                'Historial de Servicios',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
+        child: RefreshIndicator(
+          color: McColors.accent,
+          backgroundColor: McColors.bgDeep,
+          onRefresh: _loadSolicitudes,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 18),
+                const McEyebrow(text: 'Actividad de conducción'),
+                const SizedBox(height: 6),
+                const Text(
+                  'Historial de Servicios',
+                  style: TextStyle(
+                    fontSize: 25,
+                    fontWeight: FontWeight.w800,
+                    color: McColors.bgDeep,
+                    letterSpacing: -0.3,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 24),
+                const SizedBox(height: 18),
 
-              // Tarjetas de estadísticas: Viajes Realizados y Calificación Promedio
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildStatCard(
-                      icon: Icons.local_taxi,
-                      value: _completedCount.toString(),
-                      label: 'Viajes Realizados',
-                      color: Colors.blue,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildStatCard(
-                      icon: Icons.star,
-                      value: _calificacionPromedio,
-                      label: 'Calificación Promedio',
-                      color: Colors.amber,
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 32),
-
-              // Recent Rides Header
-              Row(
-                children: [
-                  Container(
-                    width: 3.5,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      color: AppColors.accent,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Viajes Recientes',
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              if (_isLoading)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(32),
-                    child: CircularProgressIndicator(),
-                  ),
-                )
-              else if (_error != null)
-                _buildStatusMessage(_error!, onRetry: _loadSolicitudes)
-              else if (_solicitudes.isEmpty)
-                _buildStatusMessage('Aún no tienes servicios registrados.')
-              else
-                ..._solicitudes.map(
-                  (solicitud) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _buildRideCard(
-                      context,
-                      date: _formatDate(
-                        solicitud.fechaSolicitud ?? solicitud.createdAt,
+                // Tarjetas de estadísticas en paleta oficial
+                McAnimatedEntrance(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _buildStatCard(
+                          icon: Icons.local_taxi_rounded,
+                          value: _completedCount.toString(),
+                          label: 'Viajes Realizados',
+                          color: McColors.petrolLight,
+                          darkCard: true,
+                        ),
                       ),
-                      pickup: solicitud.origen ?? 'Origen no disponible',
-                      destination: solicitud.destino ?? 'Destino no disponible',
-                      driver: solicitud.clienteNombre,
-                      driverRating: (solicitud.calificacionConductor ?? 5).toDouble(),
-                      status: solicitud.estado,
-                      solicitud: solicitud,
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildStatCard(
+                          icon: Icons.star_rounded,
+                          value: _calificacionPromedio,
+                          label: 'Calificación',
+                          color: McColors.accent,
+                          darkCard: false,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-            ],
+
+                const SizedBox(height: 18),
+
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: [
+                      _buildFilterPill(
+                          'TODOS', 'Todos (${_solicitudes.length})'),
+                      const SizedBox(width: 8),
+                      _buildFilterPill('EN_CURSO', 'En curso'),
+                      const SizedBox(width: 8),
+                      _buildFilterPill('COMPLETADOS', 'Completados'),
+                      const SizedBox(width: 8),
+                      _buildFilterPill('CANCELADOS', 'Cancelados'),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // Recent Rides Header
+                Row(
+                  children: [
+                    Container(
+                      width: 3.5,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: McColors.accent,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'Viajes Recientes',
+                      style: TextStyle(
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                if (_isLoading)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: CircularProgressIndicator(color: McColors.accent),
+                    ),
+                  )
+                else if (_error != null)
+                  _buildStatusMessage(_error!, onRetry: _loadSolicitudes)
+                else if (_filteredSolicitudes.isEmpty)
+                  _buildStatusMessage('Aún no tienes servicios en esta categoría.')
+                else
+                  ..._filteredSolicitudes.map(
+                    (solicitud) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _buildRideCard(
+                        context,
+                        date: _formatDate(
+                          solicitud.fechaSolicitud ?? solicitud.createdAt,
+                        ),
+                        pickup: solicitud.origen ?? 'Origen no disponible',
+                        destination:
+                            solicitud.destino ?? 'Destino no disponible',
+                        driver: solicitud.clienteNombre,
+                        driverRating:
+                            (solicitud.calificacionConductor ?? 5).toDouble(),
+                        status: solicitud.estado,
+                        solicitud: solicitud,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 24),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterPill(String value, String label) {
+    final selected = _selectedFilter == value;
+    return McPressable(
+      onTap: () => setState(() => _selectedFilter = value),
+      pressedScale: 0.94,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? McColors.bgDeep : Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? McColors.accent : McColors.border,
+            width: selected ? 1.4 : 1,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : McColors.textSecondary,
           ),
         ),
       ),
@@ -233,20 +313,20 @@ class _DriverHistoryScreenState extends State<DriverHistoryScreen> {
     required String value,
     required String label,
     required Color color,
+    bool darkCard = false,
   }) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        gradient: darkCard ? McColors.heroGradient : null,
+        color: darkCard ? null : Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F3D44).withOpacity(0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(
+          color: darkCard
+              ? McColors.accent.withValues(alpha: 0.35)
+              : McColors.border,
+        ),
+        boxShadow: darkCard ? McColors.heroShadow() : McColors.softCardShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,16 +335,18 @@ class _DriverHistoryScreenState extends State<DriverHistoryScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.12),
-                  shape: BoxShape.circle,
+                  color: darkCard
+                      ? McColors.accent.withValues(alpha: 0.18)
+                      : color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   icon,
-                  color: color,
-                  size: 22,
+                  color: darkCard ? McColors.accent : color,
+                  size: 21,
                 ),
               ),
               Flexible(
@@ -272,10 +354,10 @@ class _DriverHistoryScreenState extends State<DriverHistoryScreen> {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     value,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF16262D),
+                      color: darkCard ? Colors.white : McColors.bgDeep,
                     ),
                   ),
                 ),
@@ -285,9 +367,11 @@ class _DriverHistoryScreenState extends State<DriverHistoryScreen> {
           const SizedBox(height: 12),
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: Color(0xFF64748B),
+            style: TextStyle(
+              fontSize: 12.2,
+              color: darkCard
+                  ? Colors.white.withValues(alpha: 0.75)
+                  : McColors.textSecondary,
               fontWeight: FontWeight.w600,
             ),
             maxLines: 1,

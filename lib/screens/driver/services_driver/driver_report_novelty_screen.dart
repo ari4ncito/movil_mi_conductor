@@ -3,11 +3,13 @@ import 'package:image_picker/image_picker.dart';
 import '../../../models/novedad.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/cloudinary_service.dart';
+import '../../../services/geocoding_service.dart';
 import '../../../services/http_client.dart';
 import '../../../services/novedad_service.dart';
 import '../../../services/solicitud_service.dart';
-import '../../../services/geocoding_service.dart';
+import '../../../theme/mc_theme.dart';
 import '../../../widgets/address_verification_field.dart';
+import '../../../widgets/mc_ui.dart';
 import '../../../widgets/xfile_image_widget.dart';
 
 class DriverReportNoveltyScreen extends StatefulWidget {
@@ -36,6 +38,7 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
   final ImagePicker _picker = ImagePicker();
   bool _isCreating = false;
   bool _cambiarRuta = false;
+  bool _submittedOnce = false;
   final TextEditingController _newAddressController = TextEditingController();
   GeocodingResult? _newAddressGeocoding;
   final SolicitudService _solicitudService = SolicitudService();
@@ -49,36 +52,48 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
     'Problemas mecánicos',
   ];
 
+  static const Map<String, IconData> _noveltyIcons = {
+    'Choque / Accidente': Icons.car_crash_rounded,
+    'Incidente de salud': Icons.medical_services_rounded,
+    'Tráfico pesado': Icons.traffic_rounded,
+    'Problemas mecánicos': Icons.build_circle_rounded,
+  };
+
   static const Map<String, Map<String, String>> _noveltyConfig = {
     'Choque / Accidente': {
       'tipo': 'VIAL',
       'severidad': 'CRITICA',
       'titulo': 'Choque vehicular en la ruta',
-      'defaultDesc': 'Se presentó una colisión o choque vehicular durante el trayecto.',
+      'defaultDesc':
+          'Se presentó una colisión o choque vehicular durante el trayecto.',
     },
     'Incidente de salud': {
       'tipo': 'SALUD',
       'severidad': 'CRITICA',
       'titulo': 'Incidente de salud o emergencia',
-      'defaultDesc': 'Se presentó una eventualidad o emergencia médica que requiere atención.',
+      'defaultDesc':
+          'Se presentó una eventualidad o emergencia médica que requiere atención.',
     },
     'Tráfico pesado': {
       'tipo': 'VIAL',
       'severidad': 'MEDIA',
       'titulo': 'Tráfico pesado o congestión',
-      'defaultDesc': 'Tráfico pesado y congestión vial que genera demoras en el servicio.',
+      'defaultDesc':
+          'Tráfico pesado y congestión vial que genera demoras en el servicio.',
     },
     'Problemas mecánicos': {
       'tipo': 'MECANICA',
       'severidad': 'ALTA',
       'titulo': 'Falla o problema mecánico',
-      'defaultDesc': 'El vehículo presenta fallas o averías mecánicas imprevistas.',
+      'defaultDesc':
+          'El vehículo presenta fallas o averías mecánicas imprevistas.',
     },
     'Cambio de ruta': {
       'tipo': 'VIAL',
       'severidad': 'MEDIA',
       'titulo': 'Aviso de cambio de ruta o desvío',
-      'defaultDesc': 'El conductor toma un desvío o ruta alternativa por imprevistos en la vía.',
+      'defaultDesc':
+          'El conductor toma un desvío o ruta alternativa por imprevistos en la vía.',
     },
   };
 
@@ -103,7 +118,6 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
       }
     } catch (e) {
       debugPrint('No se pudo acceder a la cámara directa: $e');
-      // Intentar galería como respaldo en caso de emulador o permisos
       try {
         final XFile? galleryPhoto = await _picker.pickImage(
           source: ImageSource.gallery,
@@ -119,6 +133,18 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
   }
 
   Future<void> _createNovedad() async {
+    setState(() => _submittedOnce = true);
+
+    if (_selectedNovelty == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Selecciona un tipo de novedad antes de enviar.'),
+          backgroundColor: McColors.danger,
+        ),
+      );
+      return;
+    }
+
     final rawUsuarioId = widget.usuarioId?.trim() ??
         (await AuthService.obtenerUsuarioId())?.trim();
     if (!mounted) return;
@@ -145,12 +171,14 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
         ? widget.conductorId!.trim()
         : null;
 
-    final config = _noveltyConfig[_selectedNovelty] ?? {
-      'tipo': 'OTROS',
-      'severidad': 'BAJA',
-      'titulo': 'Novedad general en el servicio',
-      'defaultDesc': 'Reporte de novedad imprevista por parte del conductor.',
-    };
+    final config = _noveltyConfig[_selectedNovelty] ??
+        {
+          'tipo': 'OTROS',
+          'severidad': 'BAJA',
+          'titulo': 'Novedad general en el servicio',
+          'defaultDesc':
+              'Reporte de novedad imprevista por parte del conductor.',
+        };
 
     final userText = _detailsController.text.trim();
     String finalDesc;
@@ -170,12 +198,13 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
     String? nuevaDireccion;
     if (_cambiarRuta) {
       nuevaDireccion = _newAddressController.text.trim();
-      final syntaxErr = GeocodingService.instance.validateSyntax(nuevaDireccion);
+      final syntaxErr =
+          GeocodingService.instance.validateSyntax(nuevaDireccion);
       if (syntaxErr != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(syntaxErr),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: McColors.danger,
           ),
         );
         return;
@@ -183,8 +212,10 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
       if (_newAddressGeocoding?.state == GeocodingState.notFound) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('La nueva dirección no fue localizada en la malla vial oficial. Por favor verifícala.'),
-            backgroundColor: Colors.redAccent,
+            content: Text(
+              'La nueva dirección no fue localizada en la malla vial oficial. Por favor verifícala.',
+            ),
+            backgroundColor: McColors.danger,
           ),
         );
         return;
@@ -198,7 +229,11 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
     setState(() => _isCreating = true);
     if (_cambiarRuta && solId != null && nuevaDireccion != null) {
       try {
-        await _solicitudService.actualizarDestino(solId, nuevaDireccion, motivo: _selectedNovelty ?? 'Cambio de ruta por novedad');
+        await _solicitudService.actualizarDestino(
+          solId,
+          nuevaDireccion,
+          motivo: _selectedNovelty ?? 'Cambio de ruta por novedad',
+        );
       } catch (updateErr) {
         debugPrint('Aviso al actualizar destino en solicitud: $updateErr');
       }
@@ -212,7 +247,8 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
             folder: 'novedades',
           );
         } catch (uploadErr) {
-          debugPrint('Aviso al subir imagen de novedad a Cloudinary: $uploadErr');
+          debugPrint(
+              'Aviso al subir imagen de novedad a Cloudinary: $uploadErr');
         }
       }
 
@@ -233,12 +269,15 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Novedad reportada exitosamente.')),
       );
-      Navigator.pop(context, {'cambioRuta': _cambiarRuta, 'nuevaDireccion': nuevaDireccion, 'motivo': _selectedNovelty});
+      Navigator.pop(context, {
+        'cambioRuta': _cambiarRuta,
+        'nuevaDireccion': nuevaDireccion,
+        'motivo': _selectedNovelty,
+      });
     } on ApiException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
       }
     } catch (e) {
       if (mounted) {
@@ -253,330 +292,346 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final showNoveltyError = _submittedOnce && _selectedNovelty == null;
+    final routeHasError = _cambiarRuta &&
+        _submittedOnce &&
+        (GeocodingService.instance.validateSyntax(_newAddressController.text) !=
+                null ||
+            _newAddressGeocoding?.state == GeocodingState.notFound);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F8),
+      backgroundColor: McColors.background,
+      appBar: buildMcFormAppBar(
+        context,
+        title: 'Reportar Novedad',
+        subtitle: 'Informa incidentes o desvíos del recorrido',
+      ),
       body: SafeArea(
+        top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.08),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.arrow_back_ios_rounded,
-                        color: Colors.black,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Reportar Novedad',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-
-              const Text(
-                'Tipo de Novedad',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87,
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Novelties list
-              ..._novelties.map((novelty) {
-                final isSelected = _selectedNovelty == novelty;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _selectedNovelty = novelty;
-                      });
-                    },
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 16,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isSelected
-                              ? const Color(0xFFFF8A00)
-                              : Colors.grey[300]!,
-                          width: 2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.06),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              novelty,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.black87,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? const Color(0xFFFF8A00)
-                                  : Colors.white,
-                              border: Border.all(
-                                color: isSelected
-                                    ? const Color(0xFFFF8A00)
-                                    : Colors.grey[300]!,
-                                width: 2,
-                              ),
-                              shape: BoxShape.circle,
-                            ),
-                            child: isSelected
-                                ? const Icon(
-                                    Icons.check,
-                                    color: Colors.white,
-                                    size: 18,
-                                  )
-                                : null,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }),
-              const SizedBox(height: 8),
-
-              // Tarjeta interactiva de cambio de ruta
+              // Tarjeta de selección de tipo de novedad
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: _cambiarRuta ? const Color(0xFFEBF7F2) : Colors.white,
-                  borderRadius: BorderRadius.circular(16),
+                  color: showNoveltyError ? const Color(0xFFFFF5F6) : Colors.white,
+                  borderRadius: BorderRadius.circular(22),
                   border: Border.all(
-                    color: _cambiarRuta ? const Color(0xFF2E7D5B) : Colors.grey[300]!,
-                    width: _cambiarRuta ? 1.5 : 1,
+                    color: showNoveltyError ? McColors.danger : McColors.border,
+                    width: showNoveltyError ? 1.5 : 1,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.04),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  boxShadow: McColors.softCardShadow(),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: _cambiarRuta ? const Color(0xFF2E7D5B) : Colors.grey[200],
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.alt_route_rounded,
-                        color: _cambiarRuta ? Colors.white : Colors.grey[700],
-                        size: 22,
-                      ),
+                    const McFormSectionHeader(
+                      stepBadge: 'Paso 01',
+                      title: 'Tipo de Novedad',
+                      subtitle:
+                          'Selecciona el evento ocurrido durante el servicio.',
+                      icon: Icons.warning_amber_rounded,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            '¿Requiere cambio de ruta?',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _cambiarRuta
-                                ? 'Se avisará al cliente y se trazará una ruta alterna.'
-                                : 'Activa si este incidente obliga a tomar un desvío.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: _cambiarRuta ? const Color(0xFF1B5E20) : Colors.grey[600],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch.adaptive(
-                      value: _cambiarRuta,
-                      activeColor: const Color(0xFF2E7D5B),
-                      onChanged: (val) {
-                        setState(() => _cambiarRuta = val);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-
-              if (_cambiarRuta) ...[
-                const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0FDF4),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFF2E7D5B), width: 1.2),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                    if (showNoveltyError) ...[
+                      const SizedBox(height: 10),
                       const Row(
                         children: [
-                          Icon(Icons.edit_location_alt_rounded, size: 20, color: Color(0xFF2E7D5B)),
-                          SizedBox(width: 8),
-                          Text(
-                            'NUEVA DIRECCIÓN DE DESTINO',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.6,
-                              color: Color(0xFF1B5E20),
+                          Icon(Icons.error_outline_rounded,
+                              size: 15, color: McColors.danger),
+                          SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Debes seleccionar el tipo de novedad.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: McColors.danger,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                    ],
+                    const SizedBox(height: 16),
+                    ..._novelties.map((novelty) {
+                      final isSelected = _selectedNovelty == novelty;
+                      final sev = _noveltyConfig[novelty]?['severidad'] ?? '';
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: McPressable(
+                          onTap: () {
+                            setState(() {
+                              _selectedNovelty = novelty;
+                            });
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 15,
+                              vertical: 14,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient:
+                                  isSelected ? McColors.heroGradient : null,
+                              color: isSelected ? null : McColors.background,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isSelected
+                                    ? McColors.accent
+                                    : McColors.border,
+                                width: isSelected ? 1.6 : 1,
+                              ),
+                              boxShadow: isSelected
+                                  ? McColors.softCardShadow(opacity: 0.14)
+                                  : null,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? McColors.accent
+                                        : McColors.petrolPale,
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: Icon(
+                                    _noveltyIcons[novelty] ??
+                                        Icons.report_problem_rounded,
+                                    color: isSelected
+                                        ? McColors.bgDeep
+                                        : McColors.petrolBase,
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        novelty,
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: isSelected
+                                              ? Colors.white
+                                              : McColors.textPrimary,
+                                        ),
+                                      ),
+                                      if (sev.isNotEmpty)
+                                        Text(
+                                          'Prioridad $sev',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: isSelected
+                                                ? McColors.accent
+                                                : McColors.textSecondary,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  width: 24,
+                                  height: 24,
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? McColors.accent
+                                        : Colors.white,
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? McColors.accent
+                                          : McColors.border,
+                                      width: 2,
+                                    ),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: isSelected
+                                      ? const Icon(
+                                          Icons.check_rounded,
+                                          color: McColors.bgDeep,
+                                          size: 16,
+                                        )
+                                      : null,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // Tarjeta interactiva de cambio de ruta
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: routeHasError
+                      ? const Color(0xFFFFF5F6)
+                      : (_cambiarRuta ? const Color(0xFFECFDF5) : Colors.white),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: routeHasError
+                        ? McColors.danger
+                        : (_cambiarRuta ? McColors.success : McColors.border),
+                    width: (routeHasError || _cambiarRuta) ? 1.5 : 1,
+                  ),
+                  boxShadow: McColors.softCardShadow(opacity: 0.05),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: _cambiarRuta
+                                ? McColors.success
+                                : McColors.petrolPale,
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: Icon(
+                            Icons.alt_route_rounded,
+                            color: _cambiarRuta
+                                ? Colors.white
+                                : McColors.petrolBase,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                '¿Requiere cambio de ruta?',
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: McColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _cambiarRuta
+                                    ? 'Se avisará al cliente y se trazará una ruta alterna.'
+                                    : 'Activa si este incidente obliga a tomar un desvío.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: _cambiarRuta
+                                      ? McColors.successDark
+                                      : McColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch.adaptive(
+                          value: _cambiarRuta,
+                          activeThumbColor: McColors.success,
+                          onChanged: (val) {
+                            setState(() => _cambiarRuta = val);
+                          },
+                        ),
+                      ],
+                    ),
+                    if (_cambiarRuta) ...[
+                      const SizedBox(height: 14),
+                      const Divider(height: 1, color: McColors.border),
+                      const SizedBox(height: 14),
                       AddressVerificationField(
                         controller: _newAddressController,
                         label: 'Nueva Dirección de Destino',
                         hint: 'Ej: Carrera 43A # 1-50, Medellín',
-                        icon: Icons.location_on,
-                        iconColor: const Color(0xFF2E7D5B),
+                        icon: Icons.location_on_rounded,
+                        iconColor: McColors.successDark,
+                        forceValidate: _submittedOnce,
                         onResultChanged: (res) {
-                          _newAddressGeocoding = res;
+                          setState(() => _newAddressGeocoding = res);
                         },
                       ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
+              ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
-              // Details
+              // Detalles adicionales
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.06),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: McColors.border),
+                  boxShadow: McColors.softCardShadow(),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Detalles Adicionales',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black87,
-                      ),
+                    const McFormSectionHeader(
+                      stepBadge: 'Paso 02',
+                      title: 'Detalles Adicionales',
+                      subtitle: 'Agrega contexto útil para soporte y el cliente.',
+                      icon: Icons.notes_rounded,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     TextField(
                       controller: _detailsController,
                       maxLines: 4,
-                      decoration: InputDecoration(
-                        hintText: 'Describe la novedad...',
-                        hintStyle: TextStyle(color: Colors.grey[500]),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                        filled: true,
-                        fillColor: const Color(0xFFF8F9FA),
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        color: McColors.textPrimary,
+                        height: 1.4,
+                      ),
+                      decoration: mcFormInputDecoration(
+                        hintText: 'Describe brevemente lo sucedido...',
                       ),
                     ),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
-              // Evidence photo
+              // Evidencia fotográfica
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.06),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: McColors.border),
+                  boxShadow: McColors.softCardShadow(),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Evidencia Fotográfica',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black87,
-                      ),
+                    const McFormSectionHeader(
+                      stepBadge: 'Paso 03',
+                      title: 'Evidencia Fotográfica',
+                      subtitle: 'Opcional · Ayuda a documentar el reporte.',
+                      icon: Icons.photo_camera_rounded,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     if (_photoFile != null)
                       Stack(
                         children: [
@@ -585,14 +640,14 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
                             child: XFileImageWidget(
                               file: _photoFile!,
                               width: double.infinity,
-                              height: 180,
+                              height: 185,
                               fit: BoxFit.cover,
                             ),
                           ),
                           Positioned(
                             top: 8,
                             right: 8,
-                            child: GestureDetector(
+                            child: McPressable(
                               onTap: () {
                                 setState(() {
                                   _photoFile = null;
@@ -601,13 +656,13 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
                               child: Container(
                                 padding: const EdgeInsets.all(6),
                                 decoration: const BoxDecoration(
-                                  color: Colors.black54,
+                                  color: McColors.danger,
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
-                                  Icons.close,
+                                  Icons.close_rounded,
                                   color: Colors.white,
-                                  size: 20,
+                                  size: 18,
                                 ),
                               ),
                             ),
@@ -615,24 +670,28 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
                           Positioned(
                             bottom: 8,
                             right: 8,
-                            child: GestureDetector(
+                            child: McPressable(
                               onTap: _takePhoto,
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
-                                  vertical: 6,
+                                  vertical: 7,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.black.withOpacity(0.7),
+                                  color: McColors.bgDeep.withValues(alpha: 0.85),
                                   borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color:
+                                        McColors.accent.withValues(alpha: 0.6),
+                                  ),
                                 ),
                                 child: const Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
-                                      Icons.camera_alt,
-                                      color: Colors.white,
-                                      size: 16,
+                                      Icons.camera_alt_rounded,
+                                      color: McColors.accent,
+                                      size: 15,
                                     ),
                                     SizedBox(width: 6),
                                     Text(
@@ -640,7 +699,7 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontSize: 12,
-                                        fontWeight: FontWeight.w600,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ],
@@ -651,42 +710,49 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
                         ],
                       )
                     else
-                      GestureDetector(
+                      McPressable(
                         onTap: _takePhoto,
                         child: Container(
                           width: double.infinity,
-                          height: 140,
+                          height: 138,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8F9FA),
-                            borderRadius: BorderRadius.circular(16),
+                            color: McColors.petrolTint,
+                            borderRadius: BorderRadius.circular(18),
                             border: Border.all(
-                              color: const Color(0xFFFF8A00),
+                              color: McColors.accent.withValues(alpha: 0.7),
                               width: 1.5,
-                              style: BorderStyle.solid,
                             ),
                           ),
-                          child: const Column(
+                          child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
-                                Icons.camera_alt_rounded,
-                                color: Color(0xFFFF8A00),
-                                size: 40,
-                              ),
-                              SizedBox(height: 8),
-                              Text(
-                                'Tomar Foto con la Cámara',
-                                style: TextStyle(
-                                  color: Color(0xFFFF8A00),
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 15,
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: const BoxDecoration(
+                                  gradient: McColors.heroGradient,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.camera_alt_rounded,
+                                  color: McColors.accent,
+                                  size: 24,
                                 ),
                               ),
-                              SizedBox(height: 4),
-                              Text(
+                              const SizedBox(height: 10),
+                              const Text(
+                                'Tomar Foto con la Cámara',
+                                style: TextStyle(
+                                  color: McColors.bgDeep,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14.5,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              const Text(
                                 'Toca para abrir la cámara del dispositivo',
                                 style: TextStyle(
-                                  color: Colors.grey,
+                                  color: McColors.textSecondary,
                                   fontSize: 12,
                                 ),
                               ),
@@ -698,41 +764,13 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
                 ),
               ),
 
-              const SizedBox(height: 32),
+              const SizedBox(height: 24),
 
-              // Report button
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _selectedNovelty != null && !_isCreating
-                      ? _createNovedad
-                      : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFF8A00),
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: Colors.grey[300],
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(28),
-                    ),
-                  ),
-                  child: _isCreating
-                      ? const SizedBox(
-                          height: 22,
-                          width: 22,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Text(
-                          'Reportar Novedad',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                ),
+              McPillButton(
+                label: 'Reportar Novedad',
+                icon: Icons.send_rounded,
+                isLoading: _isCreating,
+                onTap: !_isCreating ? _createNovedad : null,
               ),
             ],
           ),

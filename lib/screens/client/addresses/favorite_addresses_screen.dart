@@ -137,7 +137,28 @@ class _FavoriteAddressesScreenState extends State<FavoriteAddressesScreen> {
     final bool esEdicion = itemAEditar != null;
     final labelCtrl = TextEditingController(text: itemAEditar?['label'] ?? '');
     final addressCtrl = TextEditingController(text: itemAEditar?['address'] ?? '');
+    final labelFocus = FocusNode();
+    final addressFocus = FocusNode();
     String selectedIcon = itemAEditar?['icon'] ?? 'home';
+    bool labelTouched = false;
+    bool addressTouched = false;
+    String? labelError;
+    String? addressError;
+    bool focusBound = false;
+
+    String? validateLabel(String val) {
+      final v = val.trim();
+      if (v.isEmpty) return 'El nombre o etiqueta es obligatorio.';
+      if (v.length < 2) return 'Ingresa al menos 2 caracteres.';
+      return null;
+    }
+
+    String? validateAddress(String val) {
+      final v = val.trim();
+      if (v.isEmpty) return 'La dirección es obligatoria.';
+      if (v.length < 5) return 'Ingresa una dirección más completa.';
+      return null;
+    }
 
     showModalBottomSheet(
       context: context,
@@ -146,6 +167,29 @@ class _FavoriteAddressesScreenState extends State<FavoriteAddressesScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setModalState) {
+            if (!focusBound) {
+              focusBound = true;
+              labelFocus.addListener(() {
+                if (!labelFocus.hasFocus && ctx.mounted) {
+                  setModalState(() {
+                    labelTouched = true;
+                    labelError = validateLabel(labelCtrl.text);
+                  });
+                }
+              });
+              addressFocus.addListener(() {
+                if (!addressFocus.hasFocus && ctx.mounted) {
+                  setModalState(() {
+                    addressTouched = true;
+                    addressError = validateAddress(addressCtrl.text);
+                  });
+                }
+              });
+            }
+
+            final hasLabelError = labelTouched && labelError != null;
+            final hasAddressError = addressTouched && addressError != null;
+
             return Container(
               padding: EdgeInsets.only(
                 bottom: MediaQuery.of(context).viewInsets.bottom + 24,
@@ -210,6 +254,8 @@ class _FavoriteAddressesScreenState extends State<FavoriteAddressesScreen> {
                             selectedIcon = 'home';
                             if (labelCtrl.text.isEmpty || labelCtrl.text == 'Trabajo' || labelCtrl.text == 'Gimnasio') {
                               labelCtrl.text = 'Casa';
+                              labelTouched = true;
+                              labelError = validateLabel(labelCtrl.text);
                             }
                           }),
                         ),
@@ -222,6 +268,8 @@ class _FavoriteAddressesScreenState extends State<FavoriteAddressesScreen> {
                             selectedIcon = 'work';
                             if (labelCtrl.text.isEmpty || labelCtrl.text == 'Casa' || labelCtrl.text == 'Gimnasio') {
                               labelCtrl.text = 'Trabajo';
+                              labelTouched = true;
+                              labelError = validateLabel(labelCtrl.text);
                             }
                           }),
                         ),
@@ -234,6 +282,8 @@ class _FavoriteAddressesScreenState extends State<FavoriteAddressesScreen> {
                             selectedIcon = 'gym';
                             if (labelCtrl.text.isEmpty || labelCtrl.text == 'Casa' || labelCtrl.text == 'Trabajo') {
                               labelCtrl.text = 'Gimnasio';
+                              labelTouched = true;
+                              labelError = validateLabel(labelCtrl.text);
                             }
                           }),
                         ),
@@ -249,65 +299,141 @@ class _FavoriteAddressesScreenState extends State<FavoriteAddressesScreen> {
                     const SizedBox(height: 18),
 
                     // Nombre / Etiqueta
-                    const Text(
-                      'Nombre o Etiqueta',
+                    Text(
+                      'Nombre o Etiqueta *',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.petrolDark,
+                        color: hasLabelError ? const Color(0xFFDC2626) : AppColors.petrolDark,
                       ),
                     ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: labelCtrl,
+                      focusNode: labelFocus,
+                      onChanged: (val) {
+                        setModalState(() {
+                          labelTouched = true;
+                          labelError = validateLabel(val);
+                        });
+                      },
                       decoration: InputDecoration(
                         hintText: 'Ej. Casa, Oficina, Casa de mamá',
+                        errorText: hasLabelError ? labelError : null,
                         filled: true,
-                        fillColor: AppColors.background,
+                        fillColor: hasLabelError
+                            ? const Color(0xFFFFF5F6)
+                            : AppColors.background,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.borderGray),
+                          borderSide: BorderSide(
+                            color: hasLabelError
+                                ? const Color(0xFFDC2626)
+                                : AppColors.borderGray,
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.borderGray),
+                          borderSide: BorderSide(
+                            color: hasLabelError
+                                ? const Color(0xFFDC2626)
+                                : AppColors.borderGray,
+                            width: hasLabelError ? 1.5 : 1,
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.petrolBase, width: 1.5),
+                          borderSide: BorderSide(
+                            color: hasLabelError
+                                ? const Color(0xFFDC2626)
+                                : AppColors.petrolBase,
+                            width: 1.5,
+                          ),
+                        ),
+                        errorBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFDC2626),
+                            width: 1.5,
+                          ),
+                        ),
+                        focusedErrorBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFDC2626),
+                            width: 2,
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 16),
 
                     // Dirección completa
-                    const Text(
-                      'Dirección',
+                    Text(
+                      'Dirección *',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.petrolDark,
+                        color: hasAddressError ? const Color(0xFFDC2626) : AppColors.petrolDark,
                       ),
                     ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: addressCtrl,
+                      focusNode: addressFocus,
                       maxLines: 2,
+                      onChanged: (val) {
+                        setModalState(() {
+                          addressTouched = true;
+                          addressError = validateAddress(val);
+                        });
+                      },
                       decoration: InputDecoration(
                         hintText: 'Ej. Calle 10 # 25 - 30, Barrio El Prado',
+                        errorText: hasAddressError ? addressError : null,
                         filled: true,
-                        fillColor: AppColors.background,
+                        fillColor: hasAddressError
+                            ? const Color(0xFFFFF5F6)
+                            : AppColors.background,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.borderGray),
+                          borderSide: BorderSide(
+                            color: hasAddressError
+                                ? const Color(0xFFDC2626)
+                                : AppColors.borderGray,
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.borderGray),
+                          borderSide: BorderSide(
+                            color: hasAddressError
+                                ? const Color(0xFFDC2626)
+                                : AppColors.borderGray,
+                            width: hasAddressError ? 1.5 : 1,
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.petrolBase, width: 1.5),
+                          borderSide: BorderSide(
+                            color: hasAddressError
+                                ? const Color(0xFFDC2626)
+                                : AppColors.petrolBase,
+                            width: 1.5,
+                          ),
+                        ),
+                        errorBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFDC2626),
+                            width: 1.5,
+                          ),
+                        ),
+                        focusedErrorBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFDC2626),
+                            width: 2,
+                          ),
                         ),
                       ),
                     ),
@@ -318,17 +444,20 @@ class _FavoriteAddressesScreenState extends State<FavoriteAddressesScreen> {
                       width: double.infinity,
                       child: ElevatedButton(
                         onPressed: () async {
-                          final nombre = labelCtrl.text.trim();
-                          final direccion = addressCtrl.text.trim();
-                          if (nombre.isEmpty || direccion.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Por favor ingresa nombre y dirección.'),
-                                backgroundColor: Color(0xFFDC2626),
-                              ),
-                            );
+                          final lErr = validateLabel(labelCtrl.text);
+                          final aErr = validateAddress(addressCtrl.text);
+                          if (lErr != null || aErr != null) {
+                            setModalState(() {
+                              labelTouched = true;
+                              addressTouched = true;
+                              labelError = lErr;
+                              addressError = aErr;
+                            });
                             return;
                           }
+
+                          final nombre = labelCtrl.text.trim();
+                          final direccion = addressCtrl.text.trim();
 
                           Navigator.of(ctx).pop();
 
@@ -394,7 +523,12 @@ class _FavoriteAddressesScreenState extends State<FavoriteAddressesScreen> {
           },
         );
       },
-    );
+    ).then((_) {
+      labelFocus.dispose();
+      addressFocus.dispose();
+      labelCtrl.dispose();
+      addressCtrl.dispose();
+    });
   }
 
   Widget _buildIconOption({
