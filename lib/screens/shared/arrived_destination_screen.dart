@@ -138,38 +138,95 @@ class _ArrivedDestinationScreenState extends State<ArrivedDestinationScreen> {
               // Report button
               TextButton(
                 onPressed: () {
-                  // Show report modal
+                  final reportCtrl = TextEditingController();
+                  bool touched = false;
+                  String? errorText;
+
+                  String? validateReport(String val) {
+                    final trimmed = val.trim();
+                    if (trimmed.isEmpty) {
+                      return 'Describe el problema para poder enviar el reporte.';
+                    }
+                    if (trimmed.length < 5) {
+                      return 'Ingresa al menos 5 caracteres.';
+                    }
+                    return null;
+                  }
+
                   showDialog(
                     context: context,
-                    builder: (context) => AlertDialog(
-                      title: const Text('Reportar Servicio'),
-                      content: const TextField(
-                        maxLines: 4,
-                        decoration: InputDecoration(
-                          hintText: 'Describe el problema...',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                          },
-                          child: const Text('Cancelar'),
-                        ),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFFF8A00),
-                            foregroundColor: Colors.white,
+                    builder: (dialogCtx) => StatefulBuilder(
+                      builder: (ctx, setDialogState) {
+                        final hasError = touched && errorText != null;
+                        return AlertDialog(
+                          title: const Text('Reportar Servicio'),
+                          content: TextField(
+                            controller: reportCtrl,
+                            maxLines: 4,
+                            onChanged: (val) {
+                              setDialogState(() {
+                                touched = true;
+                                errorText = validateReport(val);
+                              });
+                            },
+                            decoration: InputDecoration(
+                              hintText: 'Describe el problema...',
+                              errorText: touched ? errorText : null,
+                              filled: true,
+                              fillColor: hasError
+                                  ? const Color(0xFFFFF5F6)
+                                  : Colors.white,
+                              border: OutlineInputBorder(
+                                borderSide: BorderSide(
+                                  color: hasError ? Colors.red : Colors.grey,
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderSide: BorderSide(
+                                  color: hasError ? Colors.red : Colors.grey,
+                                  width: hasError ? 1.5 : 1,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderSide: BorderSide(
+                                  color: hasError
+                                      ? Colors.red
+                                      : const Color(0xFFFF8A00),
+                                  width: 1.8,
+                                ),
+                              ),
+                            ),
                           ),
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                          },
-                          child: const Text('Enviar'),
-                        ),
-                      ],
+                          actions: [
+                            TextButton(
+                              onPressed: () {
+                                Navigator.of(dialogCtx).pop();
+                              },
+                              child: const Text('Cancelar'),
+                            ),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFFF8A00),
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: () {
+                                final err = validateReport(reportCtrl.text);
+                                if (err != null) {
+                                  setDialogState(() {
+                                    touched = true;
+                                    errorText = err;
+                                  });
+                                  return;
+                                }
+                                Navigator.of(dialogCtx).pop();
+                              },
+                              child: const Text('Enviar'),
+                            ),
+                          ],
+                        );
+                      },
                     ),
-                  );
+                  ).then((_) => reportCtrl.dispose());
                 },
                 child: Text(
                   'Reportar problema',
