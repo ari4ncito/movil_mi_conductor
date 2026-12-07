@@ -6,6 +6,8 @@ import '../../services/auth_service.dart';
 import '../../services/cliente_service.dart';
 import '../../theme/mc_theme.dart';
 import '../../widgets/mc_ui.dart';
+import '../../widgets/route_change_detail_sheet.dart';
+import '../../widgets/vehicle_evidence_gallery_sheet.dart';
 import 'services/client_driver_tracking_screen.dart';
 import 'services/searching_driver_screen.dart';
 
@@ -964,6 +966,26 @@ class _ClientHistoryScreenState extends State<ClientHistoryScreen> {
                     ),
 
                     const SizedBox(height: 20),
+
+                    // Cambios de ruta (detalle completo con motivo y evidencias)
+                    RouteChangesSection(solicitud: solicitud),
+
+                    const SizedBox(height: 20),
+
+                    // Evidencias fotográficas del vehículo (inicio y entrega)
+                    if (solicitud.id != null && solicitud.id!.isNotEmpty) ...[
+                      _buildDetailSectionTitle(
+                        'FOTOS DEL VEHÍCULO',
+                        Icons.photo_library_outlined,
+                      ),
+                      const SizedBox(height: 10),
+                      VehicleEvidenceButtonsSection(
+                        solicitudId: solicitud.id,
+                        estadoSolicitud: solicitud.estado,
+                        compact: true,
+                      ),
+                      const SizedBox(height: 20),
+                    ],
 
                     // Conductor
                     _buildDetailSectionTitle('CONDUCTOR ASIGNADO', Icons.person_pin_rounded),

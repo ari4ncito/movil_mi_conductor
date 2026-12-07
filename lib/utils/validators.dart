@@ -364,7 +364,7 @@ class AuthValidators {
 
   static String? validateDireccion(String? val) {
     final trimmed = (val ?? '').trim();
-    if (trimmed.isEmpty) return null;
+    if (trimmed.isEmpty) return 'La dirección es obligatoria.';
     if (trimmed.length < minDireccionLength) {
       return 'Mínimo $minDireccionLength caracteres.';
     }

@@ -232,7 +232,8 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
         await _solicitudService.actualizarDestino(
           solId,
           nuevaDireccion,
-          motivo: _selectedNovelty ?? 'Cambio de ruta por novedad',
+          motivo: userText,
+          tipoNovedad: tipo,
         );
       } catch (updateErr) {
         debugPrint('Aviso al actualizar destino en solicitud: $updateErr');
@@ -262,6 +263,12 @@ class _DriverReportNoveltyScreenState extends State<DriverReportNoveltyScreen> {
           conductorId: condId,
           usuarioRegistroId: usuarioId,
           evidenciaUrl: fotoEvidenciaUrl,
+          cambiarRuta: _cambiarRuta,
+          nuevoDestino: nuevaDireccion,
+          motivoDetalle: userText,
+          rutaNueva: _cambiarRuta && nuevaDireccion != null
+              ? {'destino': nuevaDireccion}
+              : null,
           estadoNovedad: 'PENDIENTE',
         ),
       );

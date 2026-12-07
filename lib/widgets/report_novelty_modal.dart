@@ -247,7 +247,13 @@ class _ReportNoveltyModalState extends State<ReportNoveltyModal> {
       // 1. Si hay cambio de ruta y solicitud activa, actualizar destino en backend
       if (_cambiarRuta && solId != null && nuevaDireccion != null) {
         try {
-          await _solicitudService.actualizarDestino(solId, nuevaDireccion, motivo: (selectedConfig['titulo'] as String?) ?? 'Cambio de ruta por incidente');
+          await _solicitudService.actualizarDestino(
+            solId,
+            nuevaDireccion,
+            motivo: userNotes,
+            tipoNovedad: selectedConfig['tipo'] as String?,
+            direccionAnterior: widget.destinoActual,
+          );
           debugPrint('Destino de solicitud actualizado a: $nuevaDireccion');
         } catch (updateErr) {
           debugPrint('Aviso al actualizar destino de solicitud: $updateErr');
@@ -267,7 +273,7 @@ class _ReportNoveltyModalState extends State<ReportNoveltyModal> {
         }
       }
 
-      // 3. Crear novedad en el centro de control
+      // 3. Crear novedad en el centro de control con trazabilidad completa del cambio de ruta
       await _novedadService.crearNovedad(
         Novedad(
           titulo: finalTitle,
@@ -278,6 +284,17 @@ class _ReportNoveltyModalState extends State<ReportNoveltyModal> {
           conductorId: condId,
           usuarioRegistroId: rawUsuarioId,
           evidenciaUrl: fotoEvidenciaUrl,
+          cambiarRuta: _cambiarRuta,
+          nuevoDestino: nuevaDireccion,
+          motivoDetalle: userNotes,
+          rutaInicial: _cambiarRuta &&
+                  widget.destinoActual != null &&
+                  widget.destinoActual!.trim().isNotEmpty
+              ? {'destino': widget.destinoActual!.trim()}
+              : null,
+          rutaNueva: _cambiarRuta && nuevaDireccion != null
+              ? {'destino': nuevaDireccion}
+              : null,
           estadoNovedad: 'PENDIENTE',
         ),
       );

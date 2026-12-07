@@ -1303,12 +1303,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                                   const SizedBox(height: 13),
 
-                                  // 8. DIRECCIÓN (OPCIONAL - FILA PROPIA DE ANCHO COMPLETO)
+                                  // 8. DIRECCIÓN (FILA PROPIA DE ANCHO COMPLETO)
                                   CustomTextField(
                                     darkTheme: true,
-                                    labelText: 'Dirección (opcional)',
+                                    labelText: 'Dirección',
                                     hintText: 'Ej: Calle 50 # 12-34',
-                                    requiredMark: false,
+                                    requiredMark: true,
                                     prefixIcon: Icons.location_on_outlined,
                                     controller: _direccionController,
                                     focusNode: _direccionFocus,
