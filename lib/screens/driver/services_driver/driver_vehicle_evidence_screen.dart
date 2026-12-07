@@ -38,6 +38,14 @@ class _DriverVehicleEvidenceScreenState
     'left': null,
     'right': null,
   };
+  final Map<String, String> _photoTimestamps = {};
+
+  static const List<MapEntry<String, String>> _slotAngleOrder = [
+    MapEntry('front', 'FRONTAL'),
+    MapEntry('back', 'TRASERA'),
+    MapEntry('left', 'LATERAL_IZQUIERDA'),
+    MapEntry('right', 'LATERAL_DERECHA'),
+  ];
 
   final ImagePicker _picker = ImagePicker();
   bool _isUploading = false;
@@ -66,6 +74,7 @@ class _DriverVehicleEvidenceScreenState
       if (photo != null) {
         setState(() {
           _photos[key] = photo;
+          _photoTimestamps[key] = DateTime.now().toUtc().toIso8601String();
         });
       }
     } catch (e) {
@@ -112,7 +121,12 @@ class _DriverVehicleEvidenceScreenState
                   Navigator.pop(ctx);
                   try {
                     final photo = await _picker.pickImage(source: ImageSource.camera, imageQuality: 85);
-                    if (photo != null) setState(() => _photos[key] = photo);
+                    if (photo != null) {
+                      setState(() {
+                        _photos[key] = photo;
+                        _photoTimestamps[key] = DateTime.now().toUtc().toIso8601String();
+                      });
+                    }
                   } catch (e) {
                     _mostrarError('Error con la cámara: $e');
                   }
@@ -133,7 +147,12 @@ class _DriverVehicleEvidenceScreenState
                   Navigator.pop(ctx);
                   try {
                     final photo = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-                    if (photo != null) setState(() => _photos[key] = photo);
+                    if (photo != null) {
+                      setState(() {
+                        _photos[key] = photo;
+                        _photoTimestamps[key] = DateTime.now().toUtc().toIso8601String();
+                      });
+                    }
                   } catch (e) {
                     _mostrarError('Error con la galería: $e');
                   }
@@ -187,13 +206,27 @@ class _DriverVehicleEvidenceScreenState
         servicioId = (servicio?['_id'] ?? servicio?['id'])?.toString();
       }
 
-      // 2. Subir las 4 imágenes directamente a Cloudinary y asociarlas
-      final archivos = _photos.values.whereType<XFile>().toList();
+      // 2. Subir las 4 imágenes directamente a Cloudinary y asociarlas con ángulo y fecha/hora
+      final archivos = <XFile>[];
+      final angulos = <String>[];
+      final fechasCaptura = <String>[];
+      for (final entry in _slotAngleOrder) {
+        final file = _photos[entry.key];
+        if (file != null) {
+          archivos.add(file);
+          angulos.add(entry.value);
+          fechasCaptura.add(
+            _photoTimestamps[entry.key] ?? DateTime.now().toUtc().toIso8601String(),
+          );
+        }
+      }
       if (archivos.isNotEmpty) {
         await _servicioService.subirImagenes(
           servicioId: servicioId ?? '',
           archivos: archivos,
           tipo: 'inicial',
+          angulos: angulos,
+          fechasCaptura: fechasCaptura,
         );
       }
 

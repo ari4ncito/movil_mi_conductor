@@ -38,6 +38,14 @@ class _DriverVehicleDeliveryVerificationState
     'left': null,
     'right': null,
   };
+  final Map<String, String> _photoTimestamps = {};
+
+  static const List<MapEntry<String, String>> _slotAngleOrder = [
+    MapEntry('front', 'FRONTAL'),
+    MapEntry('back', 'TRASERA'),
+    MapEntry('left', 'LATERAL_IZQUIERDA'),
+    MapEntry('right', 'LATERAL_DERECHA'),
+  ];
 
   final ImagePicker _picker = ImagePicker();
   bool _isFinalizing = false;
@@ -66,6 +74,7 @@ class _DriverVehicleDeliveryVerificationState
       if (photo != null) {
         setState(() {
           _photos[key] = photo;
+          _photoTimestamps[key] = DateTime.now().toUtc().toIso8601String();
         });
       }
     } catch (e) {
@@ -111,7 +120,12 @@ class _DriverVehicleDeliveryVerificationState
                   Navigator.pop(ctx);
                   try {
                     final photo = await _picker.pickImage(source: ImageSource.camera, imageQuality: 85);
-                    if (photo != null) setState(() => _photos[key] = photo);
+                    if (photo != null) {
+                      setState(() {
+                        _photos[key] = photo;
+                        _photoTimestamps[key] = DateTime.now().toUtc().toIso8601String();
+                      });
+                    }
                   } catch (e) {
                     _mostrarError('Error con la cámara: $e');
                   }
@@ -132,7 +146,12 @@ class _DriverVehicleDeliveryVerificationState
                   Navigator.pop(ctx);
                   try {
                     final photo = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-                    if (photo != null) setState(() => _photos[key] = photo);
+                    if (photo != null) {
+                      setState(() {
+                        _photos[key] = photo;
+                        _photoTimestamps[key] = DateTime.now().toUtc().toIso8601String();
+                      });
+                    }
                   } catch (e) {
                     _mostrarError('Error con la galería: $e');
                   }
@@ -186,12 +205,26 @@ class _DriverVehicleDeliveryVerificationState
           final servicio = await _servicioService.obtenerPorSolicitud(solicitudId);
           final servicioId = (servicio?['_id'] ?? servicio?['id'])?.toString();
 
-          final archivos = _photos.values.whereType<XFile>().toList();
+          final archivos = <XFile>[];
+          final angulos = <String>[];
+          final fechasCaptura = <String>[];
+          for (final entry in _slotAngleOrder) {
+            final file = _photos[entry.key];
+            if (file != null) {
+              archivos.add(file);
+              angulos.add(entry.value);
+              fechasCaptura.add(
+                _photoTimestamps[entry.key] ?? DateTime.now().toUtc().toIso8601String(),
+              );
+            }
+          }
           if (archivos.isNotEmpty) {
             await _servicioService.subirImagenes(
               servicioId: servicioId ?? '',
               archivos: archivos,
               tipo: 'entrega',
+              angulos: angulos,
+              fechasCaptura: fechasCaptura,
             );
           }
         } catch (imgError) {
