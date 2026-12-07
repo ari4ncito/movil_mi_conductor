@@ -476,76 +476,30 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        // Logo circular oficial + nombre Mi Conductor.
-                        Container(
-                          width: 118,
-                          height: 118,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: _accentOrange.withValues(alpha: 0.85),
-                              width: 2.5,
+                        // Logo oficial de Mi Conductor
+                        Image.asset(
+                          'assets/images/logo.png',
+                          width: 155,
+                          height: 155,
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) =>
+                              Container(
+                            width: 118,
+                            height: 118,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _bgDeep,
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.45),
-                                blurRadius: 22,
-                                offset: const Offset(0, 10),
-                              ),
-                              BoxShadow(
-                                color: _accentOrange.withValues(alpha: 0.22),
-                                blurRadius: 24,
-                                spreadRadius: 2,
-                              ),
-                            ],
-                          ),
-                          child: ClipOval(
-                            child: Transform.scale(
-                              scale: 1.07,
-                              child: Image.asset(
-                                'assets/images/logo_mi_conductor.jpg',
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    Container(
-                                  color: _bgDeep,
-                                  alignment: Alignment.center,
-                                  child: const Icon(
-                                    Icons.directions_car_filled_rounded,
-                                    color: _accentOrange,
-                                    size: 48,
-                                  ),
-                                ),
-                              ),
+                            alignment: Alignment.center,
+                            child: const Icon(
+                              Icons.directions_car_filled_rounded,
+                              color: _accentOrange,
+                              size: 48,
                             ),
                           ),
                         ),
 
-                        const SizedBox(height: 14),
-
-                        RichText(
-                          textAlign: TextAlign.center,
-                          text: const TextSpan(
-                            style: TextStyle(
-                              fontFamily: 'Arial',
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              letterSpacing: -0.3,
-                            ),
-                            children: [
-                              TextSpan(text: 'Mi Conductor'),
-                              TextSpan(
-                                text: '.',
-                                style: TextStyle(
-                                  color: _accentOrange,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 18),
 
                         // Tarjeta del Formulario de Login (estilo glassmorphism oscuro)
                         Container(
