@@ -66,6 +66,7 @@ class _ReportNoveltyModalState extends State<ReportNoveltyModal> {
   bool _cambiarRuta = false; // Toggle para desviar o cambiar destino
   XFile? _photoFile;
   bool _isSubmitting = false;
+  bool _submittedOnce = false;
 
   final List<Map<String, dynamic>> _noveltyOptions = [
     {
@@ -205,6 +206,7 @@ class _ReportNoveltyModalState extends State<ReportNoveltyModal> {
     String? nuevaDireccion;
 
     if (_cambiarRuta) {
+      setState(() => _submittedOnce = true);
       nuevaDireccion = _newAddressController.text.trim();
       final syntaxErr = GeocodingService.instance.validateSyntax(nuevaDireccion);
       if (syntaxErr != null) {
@@ -564,8 +566,9 @@ class _ReportNoveltyModalState extends State<ReportNoveltyModal> {
                       hint: 'Ej: Carrera 43A # 1-50, Medellín',
                       icon: Icons.location_on,
                       iconColor: const Color(0xFF2E7D5B),
+                      forceValidate: _submittedOnce,
                       onResultChanged: (res) {
-                        _newAddressGeocoding = res;
+                        setState(() => _newAddressGeocoding = res);
                       },
                     ),
                     const SizedBox(height: 6),

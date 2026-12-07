@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/geocoding_service.dart';
+import '../theme/mc_theme.dart';
+import 'mc_ui.dart';
 
 /// Campo de texto especializado para direcciones colombianas con:
 /// - Validación sintáctica vial en 0 ms
@@ -19,6 +21,7 @@ class AddressVerificationField extends StatefulWidget {
   final FocusNode? focusNode;
   final TextInputAction textInputAction;
   final void Function(String)? onFieldSubmitted;
+  final bool forceValidate;
 
   const AddressVerificationField({
     super.key,
@@ -33,6 +36,7 @@ class AddressVerificationField extends StatefulWidget {
     this.focusNode,
     this.textInputAction = TextInputAction.next,
     this.onFieldSubmitted,
+    this.forceValidate = false,
   });
 
   @override
@@ -44,11 +48,17 @@ class _AddressVerificationFieldState extends State<AddressVerificationField> {
   int _activeRequestId = 0;
   GeocodingResult? _currentResult;
   bool _isEvaluating = false;
+  bool _touched = false;
+  FocusNode? _internalFocusNode;
+
+  FocusNode get _effectiveFocusNode =>
+      widget.focusNode ?? (_internalFocusNode ??= FocusNode());
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_onTextChanged);
+    _effectiveFocusNode.addListener(_onFocusChanged);
     if (widget.controller.text.trim().isNotEmpty) {
       _evaluateAddress(widget.controller.text, immediate: true);
     }
@@ -58,10 +68,21 @@ class _AddressVerificationFieldState extends State<AddressVerificationField> {
   void dispose() {
     _debounceTimer?.cancel();
     widget.controller.removeListener(_onTextChanged);
+    _effectiveFocusNode.removeListener(_onFocusChanged);
+    _internalFocusNode?.dispose();
     super.dispose();
   }
 
+  void _onFocusChanged() {
+    if (!_effectiveFocusNode.hasFocus && !_touched && mounted) {
+      setState(() => _touched = true);
+    }
+  }
+
   void _onTextChanged() {
+    if (!_touched && mounted) {
+      _touched = true;
+    }
     final text = widget.controller.text;
     _evaluateAddress(text, immediate: false);
   }
@@ -142,9 +163,23 @@ class _AddressVerificationFieldState extends State<AddressVerificationField> {
     }
   }
 
+  String? _runValidator(String? val) {
+    final syntaxError = GeocodingService.instance.validateSyntax(val);
+    if (syntaxError != null) return syntaxError;
+    if (widget.validator != null) {
+      return widget.validator!(val);
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = _currentResult?.state ?? GeocodingState.idle;
+    final showValidation = _touched || widget.forceValidate;
+    final validationErr = showValidation ? _runValidator(widget.controller.text) : null;
+    final hasVisualError = (validationErr != null && validationErr.isNotEmpty) ||
+        state == GeocodingState.notFound ||
+        state == GeocodingState.syntaxInvalid;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -153,69 +188,28 @@ class _AddressVerificationFieldState extends State<AddressVerificationField> {
         TextFormField(
           controller: widget.controller,
           enabled: widget.enabled,
-          focusNode: widget.focusNode,
+          focusNode: _effectiveFocusNode,
           textInputAction: widget.textInputAction,
           onFieldSubmitted: widget.onFieldSubmitted,
+          autovalidateMode: showValidation
+              ? AutovalidateMode.always
+              : AutovalidateMode.onUserInteraction,
           style: const TextStyle(
-            fontSize: 15,
-            color: Color(0xFF1F2937),
-            fontWeight: FontWeight.w500,
+            fontSize: 14.5,
+            color: McColors.textPrimary,
+            fontWeight: FontWeight.w600,
           ),
-          decoration: InputDecoration(
+          decoration: mcFormInputDecoration(
             labelText: widget.label,
             hintText: widget.hint ?? 'Ej: Cra. 43A # 1-50, Poblado',
-            hintStyle: TextStyle(
-              fontSize: 13,
-              color: Colors.grey.shade400,
-              fontWeight: FontWeight.normal,
-            ),
-            labelStyle: TextStyle(
-              fontSize: 14,
-              color: Colors.grey.shade700,
-              fontWeight: FontWeight.w500,
-            ),
-            floatingLabelStyle: TextStyle(
-              fontSize: 14,
-              color: widget.iconColor,
-              fontWeight: FontWeight.w600,
-            ),
-            prefixIcon: Icon(widget.icon, color: widget.iconColor, size: 22),
+            prefixIcon: widget.icon,
+            iconColor: widget.iconColor,
             suffixIcon: _buildSuffixIcon(state),
-            filled: true,
-            fillColor: Colors.grey.shade50,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.grey.shade300),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: _getBorderColor(state)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: widget.iconColor, width: 1.8),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.red.shade400),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.red.shade600, width: 1.8),
-            ),
+            readOnly: !widget.enabled,
+            isError: hasVisualError,
+            borderColor: hasVisualError ? McColors.danger : _getBorderColor(state),
           ),
-          validator: (val) {
-            final syntaxError = GeocodingService.instance.validateSyntax(val);
-            if (syntaxError != null) return syntaxError;
-            if (widget.validator != null) {
-              return widget.validator!(val);
-            }
-            return null;
-          },
+          validator: _runValidator,
         ),
         if (_currentResult != null && state != GeocodingState.idle) ...[
           const SizedBox(height: 6),

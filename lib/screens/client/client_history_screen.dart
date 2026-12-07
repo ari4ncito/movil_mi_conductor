@@ -4,24 +4,22 @@ import '../../services/http_client.dart';
 import '../../services/solicitud_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/cliente_service.dart';
+import '../../theme/mc_theme.dart';
+import '../../widgets/mc_ui.dart';
 import 'services/client_driver_tracking_screen.dart';
 import 'services/searching_driver_screen.dart';
 
-// ============================================================
-// PALETA DE COLORES — Azul Petróleo (misma paleta del proyecto)
-// ============================================================
-
 class AppColors {
-  static const Color petrol = Color(0xFF0F3D44);
-  static const Color petrolDark = Color(0xFF0A2A30);
-  static const Color petrolLight = Color(0xFF1B5A63);
-  static const Color slate = Color(0xFF334A52);
-  static const Color background = Color(0xFFF2F5F6);
+  static const Color petrol = McColors.petrolBase;
+  static const Color petrolDark = McColors.bgDeep;
+  static const Color petrolLight = McColors.petrolLight;
+  static const Color slate = McColors.textSecondary;
+  static const Color background = McColors.background;
   static const Color cardBackground = Colors.white;
-  static const Color border = Color(0xFFDDE4E6);
-  static const Color textPrimary = Color(0xFF1C2B2F);
-  static const Color textSecondary = Color(0xFF6B7C80);
-  static const Color accent = Color(0xFFE8862E);
+  static const Color border = McColors.border;
+  static const Color textPrimary = McColors.textPrimary;
+  static const Color textSecondary = McColors.textSecondary;
+  static const Color accent = McColors.accent;
 }
 
 class ClientHistoryScreen extends StatefulWidget {
@@ -40,6 +38,23 @@ class _ClientHistoryScreenState extends State<ClientHistoryScreen> {
   List<Solicitud> _solicitudes = const [];
   bool _isLoading = true;
   String? _error;
+  String _selectedFilter = 'TODOS';
+
+  List<Solicitud> get _filteredSolicitudes {
+    if (_selectedFilter == 'TODOS') return _solicitudes;
+    return _solicitudes.where((s) {
+      final est = (s.estado ?? '').toUpperCase();
+      if (_selectedFilter == 'COMPLETADOS') {
+        return est.contains('COMPLET') || est.contains('FINALIZ');
+      }
+      if (_selectedFilter == 'CANCELADOS') {
+        return est.contains('CANCEL');
+      }
+      return !est.contains('COMPLET') &&
+          !est.contains('FINALIZ') &&
+          !est.contains('CANCEL');
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -146,33 +161,54 @@ class _ClientHistoryScreenState extends State<ClientHistoryScreen> {
           color: AppColors.petrol,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
 
+                const McEyebrow(text: 'Actividad de viajes'),
+                const SizedBox(height: 6),
                 const Text(
-                  'Historial de\nServicios',
+                  'Historial de Servicios',
                   style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.petrolDark,
-                    letterSpacing: 0.2,
+                    fontSize: 25,
+                    fontWeight: FontWeight.w800,
+                    color: McColors.bgDeep,
+                    letterSpacing: -0.3,
                   ),
                 ),
 
-                const SizedBox(height: 22),
+                const SizedBox(height: 18),
 
-                // Tarjeta de estadística estéticamente diseñada
-                _buildStatBanner(
-                  icon: Icons.directions_car_rounded,
-                  count: _completedCount.toString(),
-                  title: 'Viajes Realizados',
-                  subtitle: 'Servicios completados exitosamente',
+                McAnimatedEntrance(
+                  child: _buildStatBanner(
+                    icon: Icons.directions_car_rounded,
+                    count: _completedCount.toString(),
+                    title: 'Viajes Realizados',
+                    subtitle: 'Servicios completados exitosamente',
+                  ),
                 ),
 
-                const SizedBox(height: 28),
+                const SizedBox(height: 18),
+
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: [
+                      _buildFilterPill('TODOS', 'Todos (${_solicitudes.length})'),
+                      const SizedBox(width: 8),
+                      _buildFilterPill('EN_CURSO', 'En curso'),
+                      const SizedBox(width: 8),
+                      _buildFilterPill('COMPLETADOS', 'Completados'),
+                      const SizedBox(width: 8),
+                      _buildFilterPill('CANCELADOS', 'Cancelados'),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 20),
 
                 // Encabezado de la lista
                 Row(
@@ -181,7 +217,7 @@ class _ClientHistoryScreenState extends State<ClientHistoryScreen> {
                       width: 3.5,
                       height: 18,
                       decoration: BoxDecoration(
-                        color: AppColors.accent,
+                        color: McColors.accent,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -189,8 +225,8 @@ class _ClientHistoryScreenState extends State<ClientHistoryScreen> {
                     const Text(
                       'Viajes Recientes',
                       style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                         letterSpacing: -0.2,
                       ),
@@ -198,21 +234,21 @@ class _ClientHistoryScreenState extends State<ClientHistoryScreen> {
                   ],
                 ),
 
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
 
                 if (_isLoading)
                   const Center(
                     child: Padding(
                       padding: EdgeInsets.symmetric(vertical: 40),
-                      child: CircularProgressIndicator(color: AppColors.petrol),
+                      child: CircularProgressIndicator(color: McColors.accent),
                     ),
                   )
                 else if (_error != null)
                   _buildStatusMessage(_error!, onRetry: _loadSolicitudes)
-                else if (_solicitudes.isEmpty)
+                else if (_filteredSolicitudes.isEmpty)
                   _buildEmptyState()
                 else
-                  ..._solicitudes.map(
+                  ..._filteredSolicitudes.map(
                     (solicitud) => Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: _buildTripCard(
@@ -229,7 +265,7 @@ class _ClientHistoryScreenState extends State<ClientHistoryScreen> {
                     ),
                   ),
 
-                const SizedBox(height: 28),
+                const SizedBox(height: 24),
               ],
             ),
           ),
@@ -333,6 +369,35 @@ class _ClientHistoryScreenState extends State<ClientHistoryScreen> {
         '${local.minute.toString().padLeft(2, '0')}';
   }
 
+  Widget _buildFilterPill(String value, String label) {
+    final selected = _selectedFilter == value;
+    return McPressable(
+      onTap: () => setState(() => _selectedFilter = value),
+      pressedScale: 0.94,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? McColors.bgDeep : Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? McColors.accent : McColors.border,
+            width: selected ? 1.4 : 1,
+          ),
+          boxShadow: selected ? McColors.softCardShadow(opacity: 0.12) : null,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : McColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildStatBanner({
     required IconData icon,
     required String count,
@@ -341,74 +406,98 @@ class _ClientHistoryScreenState extends State<ClientHistoryScreen> {
   }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F3D44).withOpacity(0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        gradient: McColors.heroGradient,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: McColors.heroShadow(),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 50,
-            height: 50,
-            decoration: BoxDecoration(
-              color: const Color(0xFF0F3D44).withOpacity(0.08),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(
-              Icons.directions_car_rounded,
-              color: Color(0xFF0F3D44),
-              size: 26,
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF16262D),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -28,
+              top: -28,
+              child: Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      McColors.accent.withValues(alpha: 0.28),
+                      Colors.transparent,
+                    ],
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF64748B),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0F3D44),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Text(
-              count,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
               ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: McColors.accent,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.white.withValues(alpha: 0.72),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: McColors.accent,
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: McColors.accentShadow(),
+                    ),
+                    child: Text(
+                      count,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: McColors.bgDeep,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

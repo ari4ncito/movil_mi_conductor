@@ -34,7 +34,7 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  file_picker: ^13.1.0
+  file_picker: ^10.3.10
   image_picker: ^1.1.2
   http: ^1.6.0
   shared_preferences: ^2.5.3
@@ -55,6 +55,9 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
 
+dependency_overrides:
+  path_provider_android: '>=2.2.1 <2.3.0'
+
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 
@@ -65,6 +68,25 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/images/logo.png
+    - assets/images/logo_mi_conductor.jpg
+
+  fonts:
+    - family: Arial
+      fonts:
+        - asset: assets/fonts/arial.ttf
+          weight: 400
+        - asset: assets/fonts/ariali.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/arialbd.ttf
+          weight: 700
+        - asset: assets/fonts/arialbi.ttf
+          weight: 700
+          style: italic
 
   # To add assets to your application, add an assets section, like this:
   # assets:

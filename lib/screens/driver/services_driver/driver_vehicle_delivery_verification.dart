@@ -41,6 +41,8 @@ class _DriverVehicleDeliveryVerificationState
 
   final ImagePicker _picker = ImagePicker();
   bool _isFinalizing = false;
+  bool _attemptedSubmit = false;
+  final Set<String> _removedSlots = {};
   final ServicioService _servicioService = ServicioService();
   final SolicitudService _solicitudService = SolicitudService();
 
@@ -153,11 +155,13 @@ class _DriverVehicleDeliveryVerificationState
   void _removePhoto(String key) {
     setState(() {
       _photos[key] = null;
+      _removedSlots.add(key);
     });
   }
 
   Future<void> _finalizarServicioConEvidencias() async {
     if (!_allPhotosTaken) {
+      setState(() => _attemptedSubmit = true);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -447,15 +451,16 @@ class _DriverVehicleDeliveryVerificationState
 
               const SizedBox(height: 32),
 
-              // Botón Finalizar Servicio (Condicionado)
+              // Botón Finalizar Servicio (Condicionado con validación visual)
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: (_allPhotosTaken && !_isFinalizing)
-                      ? _finalizarServicioConEvidencias
-                      : null,
+                  onPressed:
+                      !_isFinalizing ? _finalizarServicioConEvidencias : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accentOrange,
+                    backgroundColor: _allPhotosTaken
+                        ? AppColors.accentOrange
+                        : Colors.grey[400],
                     foregroundColor: AppColors.white,
                     disabledBackgroundColor: Colors.grey[300],
                     disabledForegroundColor: Colors.grey[500],
@@ -527,14 +532,18 @@ class _DriverVehicleDeliveryVerificationState
   }) {
     final file = _photos[keyName];
     final hasPhoto = file != null;
+    final hasError =
+        !hasPhoto && (_attemptedSubmit || _removedSlots.contains(keyName));
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: hasError ? const Color(0xFFFFF5F6) : AppColors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: hasPhoto ? AppColors.accentOrange : AppColors.borderGray,
-          width: hasPhoto ? 2 : 1,
+          color: hasError
+              ? const Color(0xFFDC2626)
+              : (hasPhoto ? AppColors.accentOrange : AppColors.borderGray),
+          width: (hasPhoto || hasError) ? 2 : 1,
         ),
         boxShadow: [
           BoxShadow(
@@ -631,12 +640,18 @@ class _DriverVehicleDeliveryVerificationState
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: AppColors.accentOrange.withValues(alpha: 0.12),
+                          color: hasError
+                              ? const Color(0xFFDC2626).withValues(alpha: 0.12)
+                              : AppColors.accentOrange.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
-                          Icons.camera_alt_rounded,
-                          color: AppColors.accentOrange,
+                        child: Icon(
+                          hasError
+                              ? Icons.error_outline_rounded
+                              : Icons.camera_alt_rounded,
+                          color: hasError
+                              ? const Color(0xFFDC2626)
+                              : AppColors.accentOrange,
                           size: 24,
                         ),
                       ),
@@ -644,19 +659,25 @@ class _DriverVehicleDeliveryVerificationState
                       Text(
                         label,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+                          color: hasError
+                              ? const Color(0xFFDC2626)
+                              : AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        subtitle,
+                        hasError ? 'Foto obligatoria *' : subtitle,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: AppColors.slateGray,
+                          fontWeight:
+                              hasError ? FontWeight.w700 : FontWeight.normal,
+                          color: hasError
+                              ? const Color(0xFFDC2626)
+                              : AppColors.slateGray,
                         ),
                       ),
                     ],

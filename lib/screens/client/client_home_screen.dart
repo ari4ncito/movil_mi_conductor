@@ -10,34 +10,25 @@ import '../../services/cliente_service.dart';
 import '../../services/vehiculo_service.dart';
 import 'vehicles/add_vehicle_screen.dart';
 import '../../services/geocoding_service.dart';
+import '../../theme/mc_theme.dart';
 import '../../widgets/address_verification_field.dart';
+import '../../widgets/mc_ui.dart';
 
-// ============================================================
-// PALETA DE COLORES — Azul Petróleo · Gris · Naranja Tenue
-// ============================================================
 class AppColors {
-  static const Color petrol = Color(0xFF0F3D44); // Azul petróleo (principal)
-  static const Color petrolDark = Color(0xFF0A2A30); // Azul petróleo oscuro
-  static const Color petrolLight = Color(0xFF1B5A63); // Azul petróleo claro
-  static const Color petrolPale = Color(
-    0xFFDCE9EA,
-  ); // Azul petróleo muy tenue (badges/fondos)
-  static const Color slate = Color(0xFF334A52); // Azul grisáceo
-  static const Color background = Color(0xFFF2F5F6); // Fondo general
+  static const Color petrol = McColors.petrolBase;
+  static const Color petrolDark = McColors.bgDeep;
+  static const Color petrolLight = McColors.petrolLight;
+  static const Color petrolPale = McColors.petrolPale;
+  static const Color slate = McColors.textSecondary;
+  static const Color background = McColors.background;
   static const Color cardBackground = Colors.white;
-  static const Color border = Color(0xFFDDE4E6); // Bordes suaves
-  static const Color textPrimary = Color(0xFF1C2B2F); // Texto principal
-  static const Color textSecondary = Color(
-    0xFF6B7C80,
-  ); // Texto secundario / labels
-  static const Color accent = Color(0xFFE8862E); // Naranja
-  static const Color accentDark = Color(
-    0xFFC96A1B,
-  ); // Naranja oscuro (gradiente)
-  static const Color accentSoft = Color(
-    0xFFFBEAD8,
-  ); // Naranja muy tenue (badges/fondos)
-  static const Color danger = Color(0xFFDC2626); // Rojo alertas / errores
+  static const Color border = McColors.border;
+  static const Color textPrimary = McColors.textPrimary;
+  static const Color textSecondary = McColors.textSecondary;
+  static const Color accent = McColors.accent;
+  static const Color accentDark = McColors.accentDeep;
+  static const Color accentSoft = McColors.accentSoft;
+  static const Color danger = McColors.danger;
 }
 
 class ClientHomeScreen extends StatefulWidget {
@@ -72,6 +63,10 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
   final _phoneController = TextEditingController();
   final _originController = TextEditingController();
   final _destinationController = TextEditingController();
+  final _nameFocus = FocusNode();
+  final _phoneFocus = FocusNode();
+  final Set<String> _touched = {};
+  bool _submittedOnce = false;
   GeocodingResult? _originGeocoding;
   GeocodingResult? _destinationGeocoding;
 
@@ -91,6 +86,16 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
   @override
   void initState() {
     super.initState();
+    _nameFocus.addListener(() {
+      if (!_nameFocus.hasFocus && mounted) {
+        setState(() => _touched.add('name'));
+      }
+    });
+    _phoneFocus.addListener(() {
+      if (!_phoneFocus.hasFocus && mounted) {
+        setState(() => _touched.add('phone'));
+      }
+    });
     _cargarDatos();
   }
 
@@ -199,6 +204,8 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
 
   @override
   void dispose() {
+    _nameFocus.dispose();
+    _phoneFocus.dispose();
     _nameController.dispose();
     _phoneController.dispose();
     _originController.dispose();
@@ -206,7 +213,41 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
     super.dispose();
   }
 
+  String? _validateName(String? val) {
+    final nombre = val?.trim() ?? '';
+    if (nombre.isEmpty) {
+      return 'Por favor ingresa tu nombre completo';
+    }
+    if (nombre.length < 3) {
+      return 'El nombre es muy corto (mín. 3 letras)';
+    }
+    if (!RegExp(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$').hasMatch(nombre)) {
+      return 'El nombre solo debe contener letras';
+    }
+    return null;
+  }
+
+  String? _validatePhone(String? val) {
+    final phone = val?.trim() ?? '';
+    if (phone.isEmpty) {
+      return 'Por favor ingresa tu número telefónico';
+    }
+    if (!RegExp(r'^3\d{9}$').hasMatch(phone)) {
+      return 'Ingresa un celular válido de 10 dígitos (ej. 3001234567)';
+    }
+    return null;
+  }
+
+  bool _hasError(String key, String? Function() validator) {
+    if (!_submittedOnce && !_touched.contains(key)) return false;
+    return validator() != null;
+  }
+
   Future<void> _createSolicitud() async {
+    setState(() {
+      _submittedOnce = true;
+      _touched.addAll(['name', 'phone', 'vehicle', 'origin', 'destination']);
+    });
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -301,78 +342,35 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  // Estilo reutilizable para los inputs (mantiene la lógica intacta,
-  // solo centraliza el theming visual)
   InputDecoration _inputDecoration({
     required String label,
     required IconData icon,
     Color iconColor = AppColors.petrol,
+    bool isError = false,
   }) {
-    return InputDecoration(
+    return mcFormInputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
-      prefixIcon: Icon(icon, color: iconColor, size: 20),
-      filled: true,
-      fillColor: AppColors.background,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.border),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.border),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.petrol, width: 2),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.danger),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.danger, width: 2),
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      prefixIcon: icon,
+      iconColor: iconColor,
+      isError: isError,
     );
   }
 
-  // Encabezado de sección reutilizable, con insignia circular a la izquierda
   Widget _sectionLabel(String text, IconData icon) {
-    return Row(
-      children: [
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: AppColors.petrolPale,
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: Icon(icon, size: 16, color: AppColors.petrol),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          text,
-          style: const TextStyle(
-            fontSize: 12,
-            color: AppColors.petrol,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.1,
-          ),
-        ),
-      ],
+    return McFormSectionHeader(
+      title: text,
+      icon: icon,
     );
   }
 
   // Divisor sutil entre secciones del formulario
   Widget _sectionDivider() {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: 22),
       child: Divider(
         height: 1,
         thickness: 1,
-        color: AppColors.border.withOpacity(0.8),
+        color: McColors.border.withValues(alpha: 0.9),
       ),
     );
   }
@@ -382,28 +380,10 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.petrolDark),
-          tooltip: 'Regresar',
-          onPressed: () {
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-            }
-          },
-        ),
-        title: const Text(
-          'Solicitar Servicio',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: AppColors.petrolDark,
-          ),
-        ),
-        centerTitle: true,
+      appBar: buildMcFormAppBar(
+        context,
+        title: 'Solicitar Servicio',
+        subtitle: 'Asigna un conductor verificado en minutos',
       ),
       body: SafeArea(
         top: false,
@@ -412,107 +392,100 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ---------------------------------------------
-              // HERO — Encabezado de bienvenida con gradiente
-              // ---------------------------------------------
+              // HERO — Encabezado estilo landing
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(24),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppColors.petrolDark,
-                      AppColors.petrol,
-                      AppColors.petrolLight,
-                    ],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.petrolDark.withOpacity(0.35),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
+                  gradient: McColors.heroGradient,
+                  boxShadow: McColors.heroShadow(),
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: Colors.white.withOpacity(0.25),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        right: -30,
+                        top: -30,
+                        child: Container(
+                          width: 130,
+                          height: 130,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                McColors.accent.withValues(alpha: 0.25),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                      child: const Icon(
-                        Icons.local_taxi_rounded,
-                        color: AppColors.accent,
-                        size: 26,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '¡Bienvenido de nuevo!',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.2,
+                      Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Row(
+                          children: [
+                            const McBrandLogo(size: 48),
+                            const SizedBox(width: 14),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  McEyebrow(text: 'Conductor elegido'),
+                                  SizedBox(height: 4),
+                                  Text(
+                                    'Solicita tu viaje',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.1,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Ruta en vivo y conductores verificados',
+                                    style: TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          SizedBox(height: 3),
-                          Text(
-                            'Solicita tu viaje en unos segundos',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12.5,
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.18),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  McPulseDot(color: McColors.accent, size: 6),
+                                  SizedBox(width: 5),
+                                  Text(
+                                    'En línea',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              color: AppColors.accent,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          const Text(
-                            'En línea',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
 
@@ -594,65 +567,67 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                 ),
                 child: Form(
                   key: _formKey,
+                  autovalidateMode: _submittedOnce
+                      ? AutovalidateMode.always
+                      : AutovalidateMode.onUserInteraction,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Nombre y Apellidos
-                      _sectionLabel('DATOS PERSONALES', Icons.badge_outlined),
+                      _sectionLabel('01 · Datos Personales', Icons.badge_outlined),
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _nameController,
-                        style: const TextStyle(color: AppColors.textPrimary),
+                        focusNode: _nameFocus,
+                        autovalidateMode: (_submittedOnce || _touched.contains('name'))
+                            ? AutovalidateMode.always
+                            : AutovalidateMode.onUserInteraction,
+                        onChanged: (_) => setState(() => _touched.add('name')),
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                         decoration: _inputDecoration(
                           label: 'Nombre Completo',
-                          icon: Icons.person_outline,
-                          iconColor: AppColors.accent,
+                          icon: Icons.person_outline_rounded,
+                          iconColor: McColors.petrolBase,
+                          isError: _hasError('name', () => _validateName(_nameController.text)),
                         ),
-                        validator: (val) {
-                          final nombre = val?.trim() ?? '';
-                          if (nombre.isEmpty) {
-                            return 'Por favor ingresa tu nombre completo';
-                          }
-                          if (nombre.length < 3) {
-                            return 'El nombre es muy corto (mín. 3 letras)';
-                          }
-                          if (!RegExp(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$').hasMatch(nombre)) {
-                            return 'El nombre solo debe contener letras';
-                          }
-                          return null;
-                        },
+                        validator: _validateName,
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _phoneController,
+                        focusNode: _phoneFocus,
+                        autovalidateMode: (_submittedOnce || _touched.contains('phone'))
+                            ? AutovalidateMode.always
+                            : AutovalidateMode.onUserInteraction,
+                        onChanged: (_) => setState(() => _touched.add('phone')),
                         keyboardType: TextInputType.phone,
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
                           LengthLimitingTextInputFormatter(10),
                         ],
-                        style: const TextStyle(color: AppColors.textPrimary),
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                         decoration: _inputDecoration(
                           label: 'Número Telefónico (Celular)',
                           icon: Icons.phone_outlined,
-                          iconColor: AppColors.accent,
+                          iconColor: McColors.accentDeep,
+                          isError: _hasError('phone', () => _validatePhone(_phoneController.text)),
                         ),
-                        validator: (val) {
-                          final phone = val?.trim() ?? '';
-                          if (phone.isEmpty) {
-                            return 'Por favor ingresa tu número telefónico';
-                          }
-                          if (!RegExp(r'^3\d{9}$').hasMatch(phone)) {
-                            return 'Ingresa un celular válido de 10 dígitos (ej. 3001234567)';
-                          }
-                          return null;
-                        },
+                        validator: _validatePhone,
                       ),
 
                     _sectionDivider(),
 
                     // Selección de Vehículo
                     _sectionLabel(
-                      'SELECCIONAR VEHÍCULO',
+                      '02 · Seleccionar Vehículo',
                       Icons.directions_car_filled_outlined,
                     ),
                     const SizedBox(height: 16),
@@ -675,9 +650,16 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                           vertical: 20,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.background,
+                          color: _submittedOnce
+                              ? const Color(0xFFFFF5F6)
+                              : AppColors.background,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(
+                            color: _submittedOnce
+                                ? AppColors.danger
+                                : AppColors.border,
+                            width: _submittedOnce ? 1.5 : 1,
+                          ),
                         ),
                         child: Column(
                           children: [
@@ -753,6 +735,9 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                         children: [
                           DropdownButtonFormField<Vehicle>(
                             initialValue: _selectedVehicle,
+                            autovalidateMode: (_submittedOnce || _touched.contains('vehicle'))
+                                ? AutovalidateMode.always
+                                : AutovalidateMode.onUserInteraction,
                             style: const TextStyle(color: AppColors.textPrimary),
                             dropdownColor: AppColors.cardBackground,
                             icon: const Icon(
@@ -763,6 +748,8 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                               label: 'Vehículo',
                               icon: Icons.directions_car_outlined,
                               iconColor: AppColors.petrol,
+                              isError: (_submittedOnce || _touched.contains('vehicle')) &&
+                                  _selectedVehicle == null,
                             ),
                             validator: (val) {
                               if (val == null) {
@@ -846,7 +833,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
 
                     // Origen y Destino
                     _sectionLabel(
-                      'DETALLES DEL VIAJE',
+                      '03 · Detalles del Viaje',
                       Icons.alt_route_outlined,
                     ),
                     const SizedBox(height: 16),
@@ -856,8 +843,11 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                       hint: 'Ej: Cl. 10 # 43E-15, Poblado',
                       icon: Icons.my_location,
                       iconColor: AppColors.slate,
+                      forceValidate: _submittedOnce,
                       onResultChanged: (res) {
-                        _originGeocoding = res;
+                        setState(() {
+                          _originGeocoding = res;
+                        });
                       },
                     ),
                     const SizedBox(height: 16),
@@ -867,13 +857,17 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                       hint: 'Ej: Cra. 43A # 1-50, Envigado',
                       icon: Icons.location_pin,
                       iconColor: AppColors.accent,
+                      forceValidate: _submittedOnce,
                       onResultChanged: (res) {
-                        _destinationGeocoding = res;
+                        setState(() {
+                          _destinationGeocoding = res;
+                        });
                       },
                       validator: (val) {
                         final destination = val?.trim() ?? '';
-                        if (destination.toLowerCase() ==
-                            _originController.text.trim().toLowerCase()) {
+                        if (destination.isNotEmpty &&
+                            destination.toLowerCase() ==
+                                _originController.text.trim().toLowerCase()) {
                           return 'El destino no puede ser igual al origen';
                         }
                         return null;
@@ -881,69 +875,12 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                     ),
                     const SizedBox(height: 28),
 
-                    // Botón Solicitar Viaje — acento naranja para destacar la acción principal
-                    SizedBox(
-                      width: double.infinity,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(30),
-                          gradient: const LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [AppColors.accent, AppColors.accentDark],
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.accent.withOpacity(0.35),
-                              blurRadius: 16,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: ElevatedButton(
-                          onPressed: _isCreatingSolicitud
-                              ? null
-                              : _createSolicitud,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 18),
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                          ),
-                          child: _isCreatingSolicitud
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.send_rounded,
-                                      size: 20,
-                                      color: Colors.white,
-                                    ),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'Solicitar Viaje',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: 0.3,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                        ),
-                      ),
+                    // Botón Solicitar Viaje estilo píldora landing
+                    McPillButton(
+                      label: 'Solicitar Viaje',
+                      icon: Icons.north_east_rounded,
+                      isLoading: _isCreatingSolicitud,
+                      onTap: _isCreatingSolicitud ? null : _createSolicitud,
                     ),
                   ],
                 ),

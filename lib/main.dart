@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'screens/auth/auth_gate.dart';
 import 'screens/auth/reset_password_screen.dart';
 import 'services/fcm_service.dart';
+import 'theme/mc_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,12 +44,7 @@ class MyApp extends StatelessWidget {
       scaffoldMessengerKey: FcmService.scaffoldMessengerKey,
       title: 'Mi Conductor',
 
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFFF8A00),
-        ),
-        useMaterial3: true,
-      ),
+      theme: McTheme.buildTheme(),
 
       debugShowCheckedModeBanner: false,
 
