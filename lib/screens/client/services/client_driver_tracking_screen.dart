@@ -5,8 +5,11 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
 import '../../../models/solicitud.dart';
+import '../../../services/novedad_service.dart';
 import '../../../services/solicitud_service.dart';
 import '../../../services/geocoding_service.dart';
+import '../../../widgets/route_change_detail_sheet.dart';
+import '../../shared/notifications_screen.dart';
 import 'client_arrival_confirmation_screen.dart';
 
 // ─────────────────────────────────────────────
@@ -47,16 +50,74 @@ class _ClientDriverTrackingScreenState extends State<ClientDriverTrackingScreen>
 
   Timer? _statusPollingTimer;
   final SolicitudService _solicitudService = SolicitudService();
+  final NovedadService _novedadService = NovedadService();
   late Solicitud? _currentSolicitud;
   bool _isDetourActive = false;
   String? _lastKnownDestino;
+  CambioRutaDetalle? _ultimoCambioRuta;
 
   @override
   void initState() {
     super.initState();
     _currentSolicitud = widget.solicitud;
+    if (_tieneCambioRutaEnSolicitud(_currentSolicitud)) {
+      _isDetourActive = true;
+      _ultimoCambioRuta = CambioRutaDetalle.desdeSolicitud(_currentSolicitud);
+      _cargarUltimoCambioRuta();
+    }
     _initializeMapAndRoute();
     _startStatusPolling();
+  }
+
+  bool _tieneCambioRutaEnSolicitud(Solicitud? sol) {
+    if (sol == null) return false;
+    final destIni = sol.destinoInicial?.trim() ?? '';
+    final destAct = sol.destino?.trim() ?? '';
+    final hasDestDiff = destIni.isNotEmpty &&
+        destAct.isNotEmpty &&
+        destIni.toLowerCase() != destAct.toLowerCase();
+    final hasCambioObj = sol.cambioRuta != null &&
+        ((sol.cambioRuta?['nuevoDestino']?.toString().trim().isNotEmpty ?? false) ||
+            sol.cambioRuta?['fechaCambio'] != null);
+    return hasDestDiff || hasCambioObj;
+  }
+
+  Future<void> _cargarUltimoCambioRuta() async {
+    final solId = _currentSolicitud?.id ?? widget.solicitud?.id;
+    if (solId == null || solId.isEmpty) return;
+    try {
+      final novs = await _novedadService.obtenerNovedadesPorSolicitud(solId);
+      final cambios = extraerCambiosRuta(
+        solicitud: _currentSolicitud,
+        novedades: novs,
+      );
+      if (mounted && cambios.isNotEmpty) {
+        setState(() {
+          _ultimoCambioRuta = cambios.first;
+          _isDetourActive = true;
+        });
+      }
+    } catch (e) {
+      debugPrint('Aviso al cargar detalle del cambio de ruta: $e');
+    }
+  }
+
+  Future<void> _abrirMotivoCambioRuta() async {
+    await _cargarUltimoCambioRuta();
+    if (!mounted) return;
+    final detalle = _ultimoCambioRuta ??
+        CambioRutaDetalle.desdeSolicitud(_currentSolicitud) ??
+        CambioRutaDetalle(
+          tipoNovedad: 'CAMBIO_RUTA',
+          motivo: _currentSolicitud?.cambioRuta?['motivo']?.toString() ?? '',
+          direccionAnterior: _currentSolicitud?.destinoInicial ??
+              widget.solicitud?.destino ??
+              'Destino inicial programado',
+          nuevaDireccion: _currentSolicitud?.destino ?? 'Nuevo destino',
+          fechaHora: _currentSolicitud?.updatedAt,
+          solicitudId: _currentSolicitud?.id,
+        );
+    await showRouteChangeDetailSheet(context, detalle: detalle);
   }
 
   @override
@@ -89,9 +150,11 @@ class _ClientDriverTrackingScreenState extends State<ClientDriverTrackingScreen>
           debugPrint('[Tracking] Cambio de ruta detectado: $_lastKnownDestino -> $nuevoDestino');
           _lastKnownDestino = nuevoDestino;
           _isDetourActive = true;
+          _ultimoCambioRuta = CambioRutaDetalle.desdeSolicitud(updated);
           if (nuevoDestino != null && nuevoDestino.isNotEmpty) {
             await _actualizarRutaNuevoDestino(nuevoDestino);
           }
+          await _cargarUltimoCambioRuta();
         }
 
         setState(() {
@@ -376,7 +439,13 @@ class _ClientDriverTrackingScreenState extends State<ClientDriverTrackingScreen>
                         ),
                         child: IconButton(
                           icon: const Icon(Icons.notifications_outlined, color: AppColors.textPrimary),
-                          onPressed: () {},
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const NotificationsScreen(),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ],
@@ -659,6 +728,88 @@ class _ClientDriverTrackingScreenState extends State<ClientDriverTrackingScreen>
                     ),
 
                     const SizedBox(height: 16),
+
+                    // Aviso visible de cambio de ruta con botón «Ver motivo»
+                    if (_isDetourActive || _tieneCambioRutaEnSolicitud(_currentSolicitud)) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF7ED),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: AppColors.accentOrange.withValues(alpha: 0.55),
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: AppColors.accentOrange.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(
+                                Icons.alt_route_rounded,
+                                color: AppColors.accentOrange,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'La ruta de tu servicio cambió',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF9A3412),
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Consulta el motivo y la nueva dirección registrada.',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: Color(0xFFC2410C),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton(
+                              onPressed: _abrirMotivoCambioRuta,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.accentOrange,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                minimumSize: const Size(0, 34),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: const Text(
+                                'Ver motivo',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
 
                     // Estado del viaje en tiempo real
                     if (isCompletado) ...[

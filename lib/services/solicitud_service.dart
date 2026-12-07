@@ -124,7 +124,13 @@ class SolicitudService {
   Future<Solicitud> actualizarSolicitud(String id, Solicitud solicitud) =>
       actualizar(id, solicitud);
 
-  Future<Solicitud> actualizarDestino(String id, String nuevoDestino, {String? motivo}) async {
+  Future<Solicitud> actualizarDestino(
+    String id,
+    String nuevoDestino, {
+    String? motivo,
+    String? tipoNovedad,
+    String? direccionAnterior,
+  }) async {
     _requireId(id);
     return Solicitud.fromJson(
       _map(
@@ -132,7 +138,11 @@ class SolicitudService {
           '/solicitudes/$id',
           body: {
             'destino': nuevoDestino,
-            if (motivo != null && motivo.isNotEmpty) 'motivo': motivo,
+            if (motivo != null) 'motivo': motivo.trim(),
+            if (tipoNovedad != null && tipoNovedad.trim().isNotEmpty)
+              'tipoNovedad': tipoNovedad.trim(),
+            if (direccionAnterior != null && direccionAnterior.trim().isNotEmpty)
+              'direccionAnterior': direccionAnterior.trim(),
           },
         ),
       ),

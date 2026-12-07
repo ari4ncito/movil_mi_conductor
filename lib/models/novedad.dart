@@ -12,6 +12,11 @@ class Novedad {
   final String? observaciones;
   final String? evidenciaUrl;
   final List<String>? fotosEvidencia;
+  final Map<String, dynamic>? rutaInicial;
+  final Map<String, dynamic>? rutaNueva;
+  final String? nuevoDestino;
+  final bool? cambiarRuta;
+  final String? motivoDetalle;
   final String? estado;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -33,6 +38,11 @@ class Novedad {
     this.observaciones,
     this.evidenciaUrl,
     this.fotosEvidencia,
+    this.rutaInicial,
+    this.rutaNueva,
+    this.nuevoDestino,
+    this.cambiarRuta,
+    this.motivoDetalle,
     this.estado,
     this.createdAt,
     this.updatedAt,
@@ -58,6 +68,11 @@ class Novedad {
     observaciones: _string(json['observaciones']),
     evidenciaUrl: _string(json['evidenciaUrl']),
     fotosEvidencia: (json['fotosEvidencia'] as List?)?.map((e) => e.toString()).toList(),
+    rutaInicial: json['rutaInicial'] is Map ? Map<String, dynamic>.from(json['rutaInicial']) : null,
+    rutaNueva: json['rutaNueva'] is Map ? Map<String, dynamic>.from(json['rutaNueva']) : null,
+    nuevoDestino: _string(json['nuevoDestino']),
+    cambiarRuta: json['cambiarRuta'] is bool ? json['cambiarRuta'] as bool : null,
+    motivoDetalle: _string(json['motivoDetalle']),
     estado: _string(json['estado']),
     createdAt: _date(json['createdAt']),
     updatedAt: _date(json['updatedAt']),
@@ -77,6 +92,11 @@ class Novedad {
     if (evidenciaUrl != null) 'evidenciaUrl': evidenciaUrl,
     if (fotosEvidencia != null) 'fotosEvidencia': fotosEvidencia,
     if (evidenciaUrl != null && fotosEvidencia == null) 'fotosEvidencia': [evidenciaUrl!],
+    if (rutaInicial != null) 'rutaInicial': rutaInicial,
+    if (rutaNueva != null) 'rutaNueva': rutaNueva,
+    if (nuevoDestino != null) 'nuevoDestino': nuevoDestino,
+    if (cambiarRuta != null) 'cambiarRuta': cambiarRuta,
+    if (motivoDetalle != null) 'motivoDetalle': motivoDetalle,
     if (estado != null) 'estado': estado,
   };
 

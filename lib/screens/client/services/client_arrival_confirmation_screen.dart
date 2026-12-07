@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../models/solicitud.dart';
 import '../../../services/novedad_service.dart';
+import '../../../widgets/route_change_detail_sheet.dart';
+import '../../../widgets/vehicle_evidence_gallery_sheet.dart';
 import 'client_arrived_destination_screen.dart';
 
 // ─────────────────────────────────────────────
@@ -38,6 +40,7 @@ class _ClientArrivalConfirmationScreenState
   String _destinoInicial = '';
   String _destinoFinal = '';
   String _motivoCambio = '';
+  CambioRutaDetalle? _detalleCambioRuta;
 
   @override
   void initState() {
@@ -48,55 +51,38 @@ class _ClientArrivalConfirmationScreenState
   Future<void> _procesarRutaYCambios() async {
     final sol = widget.solicitud;
     final destinoActual = sol?.destino ?? 'Destino';
-    final destinoIni = sol?.destinoInicial;
+    final desdeSol = CambioRutaDetalle.desdeSolicitud(sol);
 
-    if (destinoIni != null &&
-        destinoIni.isNotEmpty &&
-        destinoIni.trim().toLowerCase() != destinoActual.trim().toLowerCase()) {
+    if (desdeSol != null && mounted) {
       setState(() {
         _hayCambioDeRuta = true;
-        _destinoInicial = destinoIni;
-        _destinoFinal = destinoActual;
-        _motivoCambio = sol?.cambioRuta?['motivo']?.toString() ??
-            'Cambio de ruta reportado durante el viaje';
+        _destinoInicial = desdeSol.direccionAnterior;
+        _destinoFinal = desdeSol.nuevaDireccion;
+        _motivoCambio = desdeSol.motivoVisible;
+        _detalleCambioRuta = desdeSol;
       });
-      return;
     }
 
-    // Si en el modelo no venía explícito, consultar novedades asociadas a la solicitud
+    // Consultar novedades asociadas a la solicitud para enriquecer motivo, tipo y fotos de evidencia
     if (sol?.id != null && sol!.id!.isNotEmpty) {
       try {
         final novedades =
             await _novedadService.obtenerNovedadesPorSolicitud(sol.id!);
-        for (final nov in novedades) {
-          final esCambio = (nov.tipo ?? '').toUpperCase() == 'CAMBIO_RUTA' ||
-              (nov.descripcion ?? '').contains('[NUEVA DIRECCIÓN / DESTINO]') ||
-              (nov.titulo ?? '').toLowerCase().contains('cambio de ruta') ||
-              (nov.titulo ?? '').toLowerCase().contains('desvío');
-
-          if (esCambio) {
-            String nuevo = destinoActual;
-            final desc = nov.descripcion ?? '';
-            if (desc.contains('[NUEVA DIRECCIÓN / DESTINO]:')) {
-              final partes = desc.split('[NUEVA DIRECCIÓN / DESTINO]:');
-              if (partes.length > 1) {
-                nuevo = partes[1].trim();
-              }
-            }
-
-            if (mounted) {
-              setState(() {
-                _hayCambioDeRuta = true;
-                _destinoInicial = sol.destinoInicial ??
-                    (destinoActual != nuevo ? destinoActual : 'Destino inicial programado');
-                _destinoFinal = nuevo.isNotEmpty ? nuevo : destinoActual;
-                _motivoCambio = nov.titulo ??
-                    nov.observaciones ??
-                    'Incidente reportado en la vía';
-              });
-            }
-            break;
-          }
+        final cambios = extraerCambiosRuta(
+          solicitud: sol,
+          novedades: novedades,
+        );
+        if (cambios.isNotEmpty && mounted) {
+          final primero = cambios.first;
+          setState(() {
+            _hayCambioDeRuta = true;
+            _destinoInicial = primero.direccionAnterior;
+            _destinoFinal = primero.nuevaDireccion.isNotEmpty
+                ? primero.nuevaDireccion
+                : destinoActual;
+            _motivoCambio = primero.motivoVisible;
+            _detalleCambioRuta = primero;
+          });
         }
       } catch (e) {
         debugPrint('Aviso al consultar novedades de la solicitud: $e');
@@ -420,40 +406,74 @@ class _ClientArrivalConfirmationScreenState
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0xFFFFEDD5)),
                         ),
-                        child: Row(
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(
-                              Icons.alt_route_rounded,
-                              size: 20,
-                              color: AppColors.accentOrange,
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(
+                                  Icons.alt_route_rounded,
+                                  size: 20,
+                                  color: AppColors.accentOrange,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Cambios de ruta',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF9A3412),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        _motivoCambio.isNotEmpty
+                                            ? _motivoCambio
+                                            : CambioRutaDetalle.motivoVacioTexto,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          color: Color(0xFFC2410C),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Registro de Cambio de Ruta',
+                            if (_detalleCambioRuta != null) ...[
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  onPressed: () => showRouteChangeDetailSheet(
+                                    context,
+                                    detalle: _detalleCambioRuta!,
+                                  ),
+                                  icon: const Icon(Icons.visibility_outlined, size: 16),
+                                  label: const Text(
+                                    'Ver motivo y detalle',
                                     style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF9A3412),
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    _motivoCambio.isNotEmpty
-                                        ? 'Motivo registrado: $_motivoCambio'
-                                        : 'Se registró una novedad que obligó a desviar o cambiar la dirección del destino.',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Color(0xFFC2410C),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: const Color(0xFF9A3412),
+                                    side: const BorderSide(color: AppColors.accentOrange),
+                                    backgroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(vertical: 9),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
                                   ),
-                                ],
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),
@@ -579,6 +599,15 @@ class _ClientArrivalConfirmationScreenState
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 18),
+              ],
+
+              // Evidencias fotográficas del vehículo (inicio y entrega)
+              if (solicitud?.id != null && solicitud!.id!.isNotEmpty) ...[
+                VehicleEvidenceButtonsSection(
+                  solicitudId: solicitud.id,
+                  estadoSolicitud: solicitud.estado ?? 'COMPLETADO',
                 ),
                 const SizedBox(height: 18),
               ],

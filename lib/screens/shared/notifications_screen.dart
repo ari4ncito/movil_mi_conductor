@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../models/notificacion.dart';
+import '../../models/solicitud.dart';
 import '../../services/http_client.dart';
 import '../../services/notificacion_service.dart';
+import '../../services/novedad_service.dart';
+import '../../services/solicitud_service.dart';
+import '../../widgets/route_change_detail_sheet.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final NotificacionService? notificacionService;
@@ -16,6 +20,8 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   late final NotificacionService _service =
       widget.notificacionService ?? NotificacionService();
+  final NovedadService _novedadService = NovedadService();
+  final SolicitudService _solicitudService = SolicitudService();
 
   List<Notificacion> _notificaciones = const [];
   bool _isLoading = true;
@@ -341,7 +347,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return InkWell(
       onTap: () {
         _marcarComoLeida(notificacion);
-        _mostrarDetalleModal(notificacion, meta);
+        if (CambioRutaDetalle.esNotificacionDeCambioRuta(notificacion)) {
+          _abrirDetalleCambioRuta(notificacion);
+        } else {
+          _mostrarDetalleModal(notificacion, meta);
+        }
       },
       borderRadius: BorderRadius.circular(16),
       child: Container(
@@ -442,7 +452,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         Icon(Icons.touch_app_rounded, size: 14, color: meta.color),
                         const SizedBox(width: 4),
                         Text(
-                          'Toca para ver detalles',
+                          CambioRutaDetalle.esNotificacionDeCambioRuta(notificacion)
+                              ? 'Toca para ver el motivo del cambio de ruta'
+                              : 'Toca para ver detalles',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
@@ -459,6 +471,54 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _abrirDetalleCambioRuta(Notificacion notificacion) async {
+    CambioRutaDetalle detalle = CambioRutaDetalle.desdeNotificacion(notificacion);
+
+    try {
+      Solicitud? solicitud;
+      if (notificacion.solicitudId != null &&
+          notificacion.solicitudId!.isNotEmpty) {
+        try {
+          solicitud = await _solicitudService
+              .obtenerSolicitudPorId(notificacion.solicitudId!);
+        } catch (_) {}
+      }
+
+      if (notificacion.novedadId != null && notificacion.novedadId!.isNotEmpty) {
+        try {
+          final nov =
+              await _novedadService.obtenerPorId(notificacion.novedadId!);
+          detalle = CambioRutaDetalle.desdeNovedad(nov, solicitud: solicitud);
+        } catch (_) {
+          if (notificacion.solicitudId != null &&
+              notificacion.solicitudId!.isNotEmpty) {
+            final novs = await _novedadService
+                .obtenerNovedadesPorSolicitud(notificacion.solicitudId!);
+            final cambios = extraerCambiosRuta(
+              solicitud: solicitud,
+              novedades: novs,
+            );
+            if (cambios.isNotEmpty) detalle = cambios.first;
+          }
+        }
+      } else if (notificacion.solicitudId != null &&
+          notificacion.solicitudId!.isNotEmpty) {
+        final novs = await _novedadService
+            .obtenerNovedadesPorSolicitud(notificacion.solicitudId!);
+        final cambios = extraerCambiosRuta(
+          solicitud: solicitud,
+          novedades: novs,
+        );
+        if (cambios.isNotEmpty) detalle = cambios.first;
+      }
+    } catch (_) {
+      // Si falla la consulta, se muestra el detalle ya extraído de la notificación
+    }
+
+    if (!mounted) return;
+    await showRouteChangeDetailSheet(context, detalle: detalle);
   }
 
   void _mostrarDetalleModal(Notificacion notificacion, _TipoMeta meta) {
